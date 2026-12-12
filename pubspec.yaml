@@ -1,0 +1,62 @@
+name: dumbbell_desktop
+description: Dumbbell Gym Management — Offline-First & Real-Time Sync Windows Desktop Application.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.24.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State Management & Navigation
+  flutter_riverpod: ^2.6.1
+  go_router: ^14.6.2
+
+  # Encrypted Local SQLite (SQLCipher AES-256 + WAL + FTS5)
+  sqflite_common_ffi: ^2.3.4
+  sqlite3: ^2.4.6
+  sqlcipher_flutter_libs: ^0.6.4
+
+  # Networking & Real-Time Laravel Reverb WebSockets
+  dio: ^5.7.0
+  web_socket_channel: ^3.0.1
+
+  # Security (Ed25519 Offline License, AES-256-GCM Backups, Windows DPAPI Vault)
+  cryptography: ^2.7.0
+  flutter_secure_storage: ^9.2.2
+  crypto: ^3.0.6
+
+  # Desktop Windows Native Experience & Hardware
+  window_manager: ^0.4.3
+  tray_manager: ^0.2.4
+  audioplayers: ^6.1.0
+  pdf: ^3.11.1
+  printing: ^5.13.4
+
+  # Design System (Exact Dumbbell Web Icons & Typography)
+  lucide_icons_flutter: ^1.2.5
+  google_fonts: ^6.2.1
+
+  # Utilities
+  uuid: ^4.5.1
+  intl: ^0.20.2
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  archive: ^3.6.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/logo.png
+    - assets/images/dumbbell-mark.svg
+    - assets/sounds/

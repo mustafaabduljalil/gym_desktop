@@ -1,0 +1,9 @@
+.dart_tool/
+.packages
+build/
+dist/
+*.iml
+.idea/
+.vscode/
+windows/flutter/ephemeral/
+macos/Flutter/ephemeral/
