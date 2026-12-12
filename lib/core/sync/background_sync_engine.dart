@@ -109,16 +109,32 @@ class BackgroundSyncEngine {
     final machineId = await machineIdService.getMachineId();
 
     onProgress?.call('جاري التحقق من كود التفعيل وربط بصمة الجهاز...');
-    final res = await dio.post<Map<String, dynamic>>(
-      '$baseUrl/api/v2/desktop/activate',
-      data: {
-        'activation_key': activationKey.trim().toUpperCase(),
-        'machine_id': machineId,
-        'gym_name': gymName,
-        'device_name': 'Windows Reception PC',
-        'app_version': AppConfig.appVersion,
-      },
-    );
+    late final Response<Map<String, dynamic>> res;
+    try {
+      res = await dio.post<Map<String, dynamic>>(
+        '$baseUrl/api/v2/desktop/activate',
+        data: {
+          'activation_key': activationKey.trim().toUpperCase(),
+          'machine_id': machineId,
+          'gym_name': gymName,
+          'device_name': 'Windows Reception PC',
+          'app_version': AppConfig.appVersion,
+        },
+      );
+    } on DioException catch (e) {
+      final serverMsg = e.response?.data is Map
+          ? (e.response!.data as Map)['message']?.toString()
+          : null;
+      if (serverMsg != null && serverMsg.isNotEmpty) {
+        throw Exception(serverMsg);
+      }
+      if (e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout) {
+        throw Exception('تعذر الاتصال بالسيرفر. تأكد من الإنترنت ورابط السيرفر ثم حاول مرة أخرى.');
+      }
+      throw Exception('فشل التفعيل (HTTP ${e.response?.statusCode ?? 'network'}).');
+    }
 
     final body = res.data ?? {};
     if (body['success'] != true) {
@@ -177,14 +193,14 @@ class BackgroundSyncEngine {
       var loaded = 0;
 
       do {
-        final res = await dio.get<Map<String, dynamic>>(
+        final res = await _getWithRetry(
           '$baseUrl/api/v2/sync/snapshot',
           queryParameters: {
             'entity_type': entityType,
             'after_id': afterId,
             'limit': 1000,
           },
-          options: Options(headers: headers),
+          headers: headers,
         );
 
         final data = (res.data?['data'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -482,6 +498,30 @@ class BackgroundSyncEngine {
       lastChecksumAt: await db.getState('last_checksum_at'),
       lastError: await db.getState('last_error'),
     );
+  }
+
+  Future<Response<Map<String, dynamic>>> _getWithRetry(
+    String url, {
+    required Map<String, dynamic> queryParameters,
+    required Map<String, String> headers,
+    int maxAttempts = 3,
+  }) async {
+    DioException? lastErr;
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await dio.get<Map<String, dynamic>>(
+          url,
+          queryParameters: queryParameters,
+          options: Options(headers: headers),
+        );
+      } on DioException catch (e) {
+        lastErr = e;
+        if (attempt < maxAttempts) {
+          await Future<void>.delayed(Duration(seconds: attempt));
+        }
+      }
+    }
+    throw lastErr!;
   }
 
   Future<String> _cloudUrl() async {
