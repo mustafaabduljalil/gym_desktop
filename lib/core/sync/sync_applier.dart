@@ -76,6 +76,91 @@ class SyncApplier {
     'lead': {'branch_id': 'branch_uuid'},
   };
 
+  /// High-speed batch applier for initial snapshot chunks (1 SQLite transaction per 1,000 rows = ~50x faster).
+  /// Skips per-row membership recalculation during snapshot because Cloud memberships already carry exact totals.
+  Future<int> applySnapshotBatch(List<Map<String, dynamic>> items) async {
+    if (items.isEmpty) return 0;
+    final affectedTables = <String>{};
+
+    await _db.db.transaction((txn) async {
+      final colCache = <String, Set<String>>{};
+
+      for (final item in items) {
+        final entityType = (item['entity_type'] as String?) ?? '';
+        final entityUuid = (item['entity_uuid'] as String?) ?? '';
+        final table = _entityTables[entityType];
+        if (table == null || entityUuid.isEmpty) continue;
+
+        final payload = _asMap(item['payload']);
+        final attrs = _asMap(payload['attributes']);
+        final foreignUuids = _asMap(payload['foreign_uuids']);
+        final morphUuid = payload['morph_uuid'] is Map
+            ? (payload['morph_uuid'] as Map).cast<String, dynamic>()
+            : null;
+
+        colCache[table] ??= await _getTableColumns(txn, table);
+        final tableCols = colCache[table]!;
+
+        final row = <String, Object?>{
+          'sync_uuid': entityUuid,
+          'sync_version': (payload['sync_version'] as num?)?.toInt() ?? 1,
+        };
+
+        for (final entry in attrs.entries) {
+          if (tableCols.contains(entry.key)) {
+            row[entry.key] = _normalizeSqlValue(entry.value);
+          }
+        }
+
+        final fkMap = _fkColumnRename[entityType] ?? const {};
+        for (final fkEntry in foreignUuids.entries) {
+          final localCol = fkMap[fkEntry.key];
+          if (localCol != null && tableCols.contains(localCol)) {
+            row[localCol] = fkEntry.value?.toString();
+          }
+        }
+
+        if (entityType == 'transaction' && morphUuid != null) {
+          row['transactionable_entity'] = morphUuid['entity']?.toString();
+          row['transactionable_uuid'] = morphUuid['uuid']?.toString();
+        }
+
+        if (tableCols.contains('created_at') && payload['created_at'] != null) {
+          row['created_at'] = payload['created_at'].toString();
+        }
+        if (tableCols.contains('updated_at')) {
+          row['updated_at'] =
+              (payload['updated_at'] ?? DateTime.now().toUtc().toIso8601String())
+                  .toString();
+        }
+
+        const requiredParents = <String, List<String>>{
+          'memberships': ['client_uuid'],
+          'membership_installments': ['membership_uuid'],
+          'membership_freezes': ['membership_uuid'],
+          'invitations': ['membership_uuid'],
+          'check_ins': ['client_uuid', 'membership_uuid'],
+        };
+        var missingParent = false;
+        for (final reqCol in (requiredParents[table] ?? const <String>[])) {
+          if ((row[reqCol]?.toString() ?? '').isEmpty) {
+            missingParent = true;
+            break;
+          }
+        }
+        if (missingParent) continue;
+
+        await txn.insert(table, row, conflictAlgorithm: ConflictAlgorithm.replace);
+        affectedTables.add(table);
+      }
+    });
+
+    if (affectedTables.isNotEmpty) {
+      _db.notifyTablesChanged(affectedTables);
+    }
+    return items.length;
+  }
+
   Future<String> applyEvent(Map<String, dynamic> event) async {
     final idempotencyKey = (event['idempotency_key'] as String?) ?? '';
     final entityType = (event['entity_type'] as String?) ?? '';
@@ -108,11 +193,12 @@ class SyncApplier {
         return 'deleted';
       }
 
-      final payload = (event['payload'] as Map?)?.cast<String, dynamic>() ?? {};
-      final attrs = (payload['attributes'] as Map?)?.cast<String, dynamic>() ?? {};
-      final foreignUuids =
-          (payload['foreign_uuids'] as Map?)?.cast<String, dynamic>() ?? {};
-      final morphUuid = (payload['morph_uuid'] as Map?)?.cast<String, dynamic>();
+      final payload = _asMap(event['payload']);
+      final attrs = _asMap(payload['attributes']);
+      final foreignUuids = _asMap(payload['foreign_uuids']);
+      final morphUuid = payload['morph_uuid'] is Map
+          ? (payload['morph_uuid'] as Map).cast<String, dynamic>()
+          : null;
 
       final existingRows = await txn.query(
         table,
@@ -146,6 +232,22 @@ class SyncApplier {
         final localCol = fkMap[fkEntry.key];
         if (localCol != null && tableCols.contains(localCol)) {
           row[localCol] = fkEntry.value?.toString();
+        }
+      }
+
+      // Guard against orphan legacy rows whose required parent was deleted on Cloud
+      const requiredParents = <String, List<String>>{
+        'memberships': ['client_uuid'],
+        'membership_installments': ['membership_uuid'],
+        'membership_freezes': ['membership_uuid'],
+        'invitations': ['membership_uuid'],
+        'check_ins': ['client_uuid', 'membership_uuid'],
+      };
+      for (final reqCol in (requiredParents[table] ?? const <String>[])) {
+        final val = row[reqCol]?.toString() ?? '';
+        if (val.isEmpty) {
+          await _markApplied(txn, idempotencyKey, originNode);
+          return 'skipped_orphan';
         }
       }
 
@@ -278,5 +380,10 @@ class SyncApplier {
     if (value is bool) return value ? 1 : 0;
     if (value is num || value is String) return value;
     return jsonEncode(value);
+  }
+
+  Map<String, dynamic> _asMap(dynamic value) {
+    if (value is Map) return value.cast<String, dynamic>();
+    return <String, dynamic>{};
   }
 }

@@ -182,26 +182,17 @@ class BackgroundSyncEngine {
           queryParameters: {
             'entity_type': entityType,
             'after_id': afterId,
-            'limit': 250,
+            'limit': 1000,
           },
           options: Options(headers: headers),
         );
 
         final data = (res.data?['data'] as Map?)?.cast<String, dynamic>() ?? {};
-        final items = (data['items'] as List?) ?? [];
+        final items = ((data['items'] as List?) ?? [])
+            .map((e) => (e as Map).cast<String, dynamic>())
+            .toList();
 
-        for (final rawItem in items) {
-          final item = (rawItem as Map).cast<String, dynamic>();
-          await applier.applyEvent({
-            'idempotency_key': 'snap-$entityType-${item['entity_uuid']}',
-            'entity_type': item['entity_type'],
-            'entity_uuid': item['entity_uuid'],
-            'action': 'upsert',
-            'payload': item['payload'],
-            'origin_node': 'cloud-snapshot',
-          });
-          loaded++;
-        }
+        loaded += await applier.applySnapshotBatch(items);
 
         afterId = (data['last_id'] as num?)?.toInt() ?? afterId;
         hasMore = (data['has_more'] as bool?) ?? false;
