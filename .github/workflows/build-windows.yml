@@ -90,6 +90,14 @@ jobs:
       - name: Generate macOS runner if missing
         run: |
           if [ ! -f macos/Podfile ]; then flutter create --platforms=macos --project-name dumbbell_desktop .; fi
+          for ent in macos/Runner/Release.entitlements macos/Runner/DebugProfile.entitlements; do
+            if [ -f "$ent" ]; then
+              /usr/libexec/PlistBuddy -c "Set :com.apple.security.app-sandbox false" "$ent" 2>/dev/null || \
+              /usr/libexec/PlistBuddy -c "Add :com.apple.security.app-sandbox bool false" "$ent"
+              /usr/libexec/PlistBuddy -c "Set :com.apple.security.network.client true" "$ent" 2>/dev/null || \
+              /usr/libexec/PlistBuddy -c "Add :com.apple.security.network.client bool true" "$ent"
+            fi
+          done
 
       - name: Build macOS .dmg Installer (native AOT, obfuscated)
         env:
