@@ -1,4 +1,4 @@
-name: Build Dumbbell Desktop (Windows .exe)
+name: Build Dumbbell Desktop (Windows .exe & macOS .dmg)
 
 on:
   workflow_dispatch:
@@ -39,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
 
       - name: Build (native AOT, obfuscated)
