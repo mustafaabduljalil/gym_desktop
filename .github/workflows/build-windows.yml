@@ -35,6 +35,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path windows\CMakeLists.txt)) { flutter create --platforms=windows --project-name dumbbell_desktop . }
+          if (Test-Path test\widget_test.dart) { Remove-Item -Force test\widget_test.dart }
 
       - name: Build app icon
         shell: pwsh

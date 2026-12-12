@@ -39,7 +39,7 @@ dependencies:
   printing: ^5.13.4
 
   # Design System (Exact Dumbbell Web Icons & Typography)
-  lucide_icons_flutter: ^1.2.5
+  lucide_icons_flutter: ^4.0.5
   google_fonts: ^6.2.1
 
   # Utilities
