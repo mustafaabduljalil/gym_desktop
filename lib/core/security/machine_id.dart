@@ -21,6 +21,8 @@ class MachineIdService {
       ]));
       parts.add(await _runCmd('wmic', ['cpu', 'get', 'ProcessorId']));
       parts.add(await _runCmd('wmic', ['baseboard', 'get', 'SerialNumber']));
+    } else if (Platform.isMacOS) {
+      parts.add(await _runCmd('ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice']));
     } else if (File('/etc/machine-id').existsSync()) {
       parts.add(File('/etc/machine-id').readAsStringSync().trim());
     }
