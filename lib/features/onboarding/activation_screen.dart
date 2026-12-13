@@ -24,6 +24,7 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
   String _machineId = '...';
   bool _loading = false;
   String? _progressText;
+  double _progressRatio = 0.0;
   String? _error;
 
   @override
@@ -48,6 +49,7 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
       _loading = true;
       _error = null;
       _progressText = 'جاري الاتصال بالسيرفر...';
+      _progressRatio = 0.03;
     });
 
     try {
@@ -55,8 +57,13 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
             cloudUrl: _cloudUrlCtrl.text.trim(),
             activationKey: key,
             gymName: _gymNameCtrl.text.trim().isEmpty ? null : _gymNameCtrl.text.trim(),
-            onProgress: (step) {
-              if (mounted) setState(() => _progressText = step);
+            onProgressDetail: (pct, label) {
+              if (mounted) {
+                setState(() {
+                  _progressRatio = pct;
+                  _progressText = label;
+                });
+              }
             },
           );
 
@@ -213,13 +220,22 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
               ],
 
               if (_loading && _progressText != null) ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 Row(
                   children: [
-                    const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2)),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(_progressText!, style: TextStyle(fontSize: 12, color: t.ink2))),
+                    Expanded(child: Text(_progressText!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.ink2))),
+                    Text('${(_progressRatio * 100).round()}%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: t.accent)),
                   ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: _progressRatio,
+                    minHeight: 10,
+                    backgroundColor: t.paper,
+                    color: t.accent,
+                  ),
                 ),
               ],
 

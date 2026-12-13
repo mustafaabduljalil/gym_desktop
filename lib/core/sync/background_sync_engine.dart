@@ -110,11 +110,13 @@ class BackgroundSyncEngine {
     required String activationKey,
     String? gymName,
     void Function(String step)? onProgress,
+    void Function(double progress, String label)? onProgressDetail,
   }) async {
     final baseUrl = cloudUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final machineId = await machineIdService.getMachineId();
 
     onProgress?.call('جاري التحقق من كود التفعيل وربط بصمة الجهاز...');
+    onProgressDetail?.call(0.05, 'جاري التحقق من كود التفعيل...');
     final deviceName = Platform.isMacOS
         ? 'Mac Reception PC'
         : (Platform.isWindows ? 'Windows Reception PC' : 'Linux Reception PC');
@@ -166,9 +168,13 @@ class BackgroundSyncEngine {
         await db.setState('brand_color', tenant['brand_color'].toString());
       }
 
-      onProgress?.call('جاري سحب بيانات الجيم من السحابة...');
+      onProgress?.call('جاري تهيئة بيانات الجيم...');
+      onProgressDetail?.call(0.10, 'جاري تحميل وتجهيز بيانات الجيم...');
       try {
-        await downloadInitialSnapshot(onProgress: onProgress);
+        await downloadInitialSnapshot(
+          onProgress: onProgress,
+          onProgressDetail: onProgressDetail,
+        );
       } catch (e) {
         // Roll back activation marker if initial hydration failed so next launch doesn't open half-empty
         await db.setState('license_text', '');
@@ -181,7 +187,10 @@ class BackgroundSyncEngine {
   }
 
   /// Hydrate complete initial tenant snapshot in topological parent->child order.
-  Future<void> downloadInitialSnapshot({void Function(String step)? onProgress}) async {
+  Future<void> downloadInitialSnapshot({
+    void Function(String step)? onProgress,
+    void Function(double progress, String label)? onProgressDetail,
+  }) async {
     final headers = await _authHeaders();
     final baseUrl = await _cloudUrl();
     if (headers == null || baseUrl.isEmpty) return;
@@ -198,10 +207,12 @@ class BackgroundSyncEngine {
       await db.setState('device_branch_uuid', statusBranchUuid);
     }
 
-    for (final entityType in _snapshotOrder) {
+    final totalSteps = _snapshotOrder.length;
+    for (var idx = 0; idx < totalSteps; idx++) {
+      final entityType = _snapshotOrder[idx];
       var afterId = 0;
       var hasMore = false;
-      var loaded = 0;
+      var batches = 0;
 
       do {
         final res = await _getWithRetry(
@@ -219,17 +230,24 @@ class BackgroundSyncEngine {
             .map((e) => (e as Map).cast<String, dynamic>())
             .toList();
 
-        loaded += await applier.applySnapshotBatch(items);
+        await applier.applySnapshotBatch(items);
 
         afterId = (data['last_id'] as num?)?.toInt() ?? afterId;
         hasMore = (data['has_more'] as bool?) ?? false;
-        onProgress?.call('سحب $entityType ($loaded سجل)...');
+        batches++;
+        final stepSpan = 0.85 / totalSteps;
+        final subProgress = hasMore ? (batches / (batches + 1)) * stepSpan : stepSpan;
+        final pct = (0.10 + (idx * stepSpan) + subProgress).clamp(0.10, 0.96);
+        onProgress?.call('جاري تجهيز بيانات الجيم...');
+        onProgressDetail?.call(pct, 'جاري تحميل وتجهيز بيانات الجيم...');
       } while (hasMore);
     }
 
+    onProgressDetail?.call(0.98, 'جاري إنهاء الإعداد...');
     await db.setState('last_pulled_seq', preSeq.toString());
     await db.setState('last_synced_at', DateTime.now().toUtc().toIso8601String());
     await pullDeltaChanges();
+    onProgressDetail?.call(1.0, 'اكتمل التجهيز بنجاح');
   }
 
   /// Launch all non-blocking background workers safely.
