@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:dumbbell_desktop/app/config/app_config.dart';
 import 'package:dumbbell_desktop/core/backup/encrypted_backup_engine.dart';
@@ -109,6 +110,9 @@ class BackgroundSyncEngine {
     final machineId = await machineIdService.getMachineId();
 
     onProgress?.call('جاري التحقق من كود التفعيل وربط بصمة الجهاز...');
+    final deviceName = Platform.isMacOS
+        ? 'Mac Reception PC'
+        : (Platform.isWindows ? 'Windows Reception PC' : 'Linux Reception PC');
     late final Response<Map<String, dynamic>> res;
     try {
       res = await dio.post<Map<String, dynamic>>(
@@ -117,23 +121,12 @@ class BackgroundSyncEngine {
           'activation_key': activationKey.trim().toUpperCase(),
           'machine_id': machineId,
           'gym_name': gymName,
-          'device_name': 'Windows Reception PC',
+          'device_name': deviceName,
           'app_version': AppConfig.appVersion,
         },
       );
     } on DioException catch (e) {
-      final serverMsg = e.response?.data is Map
-          ? (e.response!.data as Map)['message']?.toString()
-          : null;
-      if (serverMsg != null && serverMsg.isNotEmpty) {
-        throw Exception(serverMsg);
-      }
-      if (e.type == DioExceptionType.connectionError ||
-          e.type == DioExceptionType.connectionTimeout ||
-          e.type == DioExceptionType.receiveTimeout) {
-        throw Exception('تعذر الاتصال بالسيرفر. تأكد من الإنترنت ورابط السيرفر ثم حاول مرة أخرى.');
-      }
-      throw Exception('فشل التفعيل (HTTP ${e.response?.statusCode ?? 'network'}).');
+      throw _friendlyDioError(e, fallback: 'فشل التفعيل. تأكد من صحة كود التفعيل وحاول مرة أخرى.');
     }
 
     final body = res.data ?? {};
@@ -168,7 +161,13 @@ class BackgroundSyncEngine {
       }
 
       onProgress?.call('جاري سحب بيانات الجيم من السحابة...');
-      await downloadInitialSnapshot(onProgress: onProgress);
+      try {
+        await downloadInitialSnapshot(onProgress: onProgress);
+      } catch (e) {
+        // Roll back activation marker if initial hydration failed so next launch doesn't open half-empty
+        await db.setState('license_text', '');
+        rethrow;
+      }
     }
 
     await start();
@@ -181,9 +180,10 @@ class BackgroundSyncEngine {
     final baseUrl = await _cloudUrl();
     if (headers == null || baseUrl.isEmpty) return;
 
-    final statusRes = await dio.get<Map<String, dynamic>>(
+    final statusRes = await _getWithRetry(
       '$baseUrl/api/v2/sync/status',
-      options: Options(headers: headers),
+      queryParameters: const {},
+      headers: headers,
     );
     final preSeq = ((statusRes.data?['data'] as Map?)?['latest_seq'] as num?)?.toInt() ?? 0;
 
@@ -521,7 +521,28 @@ class BackgroundSyncEngine {
         }
       }
     }
-    throw lastErr!;
+    throw _friendlyDioError(
+      lastErr!,
+      fallback: 'تعذر تحميل بيانات الجيم من السيرفر. تأكد من اتصال الإنترنت وحاول مرة أخرى.',
+    );
+  }
+
+  Exception _friendlyDioError(DioException e, {required String fallback}) {
+    final data = e.response?.data;
+    if (data is Map) {
+      final msg = data['message']?.toString().trim();
+      if (msg != null && msg.isNotEmpty) {
+        return Exception(msg);
+      }
+    }
+    if (e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout ||
+        e.type == DioExceptionType.sendTimeout) {
+      return Exception('تعذر الاتصال بالسيرفر. تأكد من الإنترنت ورابط السيرفر ثم حاول مرة أخرى.');
+    }
+    final status = e.response?.statusCode;
+    return Exception(status != null ? '$fallback (HTTP $status)' : fallback);
   }
 
   Future<String> _cloudUrl() async {
