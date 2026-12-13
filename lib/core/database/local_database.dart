@@ -78,6 +78,11 @@ class LocalDatabase {
           await database.rawQuery('PRAGMA synchronous = FULL;');
           await database.rawQuery('PRAGMA foreign_keys = ON;');
           await database.rawQuery('PRAGMA busy_timeout = 5000;');
+          await database.rawQuery('PRAGMA cache_size = -16000;');
+          await database.rawQuery('PRAGMA temp_store = MEMORY;');
+          try {
+            await database.rawQuery('PRAGMA mmap_size = 67108864;');
+          } catch (_) {}
         },
         onCreate: _createSchema,
         onOpen: (database) async {
@@ -90,6 +95,8 @@ class LocalDatabase {
           }
           await _createPhase3HrTables(database);
           await _createPhase4Tables(database);
+          await _createActivityLogTable(database);
+          await _createPerfIndexes(database);
         },
       ),
     );
@@ -589,6 +596,23 @@ class LocalDatabase {
 
     await _createPhase3HrTables(database);
     await _createPhase4Tables(database);
+    await _createActivityLogTable(database);
+    await _createPerfIndexes(database);
+  }
+
+  static Future<void> _createPerfIndexes(Database database) async {
+    await database.execute(
+      'CREATE INDEX IF NOT EXISTS idx_memberships_client_end ON memberships (client_uuid, adjusted_end_date DESC);',
+    );
+    await database.execute(
+      'CREATE INDEX IF NOT EXISTS idx_memberships_status_end ON memberships (status, adjusted_end_date);',
+    );
+    await database.execute(
+      'CREATE INDEX IF NOT EXISTS idx_checkins_client ON check_ins (client_uuid, check_in_time DESC);',
+    );
+    await database.execute(
+      'CREATE INDEX IF NOT EXISTS idx_transactions_client ON transactions (client_uuid, transaction_date DESC);',
+    );
   }
 
   static Future<void> _createPhase3HrTables(Database database) async {
@@ -671,6 +695,23 @@ class LocalDatabase {
         updated_at TEXT
       );
     ''');
+  }
+
+  static Future<void> _createActivityLogTable(Database database) async {
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS activity_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT NOT NULL UNIQUE,
+        user_uuid TEXT,
+        user_name TEXT,
+        action TEXT NOT NULL,
+        entity_type TEXT,
+        entity_uuid TEXT,
+        description TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+    ''');
+    await database.execute('CREATE INDEX IF NOT EXISTS idx_activity_logs_created ON activity_logs (created_at);');
   }
 
   static Future<void> _createPhase4Tables(Database database) async {

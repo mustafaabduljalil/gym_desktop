@@ -1,6 +1,7 @@
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/core/sync/background_sync_engine.dart';
+import 'package:dumbbell_desktop/features/admin/activity_logs_screen.dart';
 import 'package:dumbbell_desktop/features/admin/branches_and_settings_screens.dart';
 import 'package:dumbbell_desktop/features/checkin/attendance_log_screen.dart';
 import 'package:dumbbell_desktop/features/dashboard/reception_dashboard_screen.dart';
@@ -37,58 +38,70 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final themeMode = ref.watch(themeModeProvider);
     final syncEngine = ref.watch(syncEngineProvider);
 
-    final pages = const [
-      ReceptionDashboardScreen(),
-      MembersScreen(),
-      InvitationsScreen(),
-      LeadsScreen(),
-      MembershipsScreen(),
-      PlansScreen(),
-      CategoriesScreen(),
-      FreezesScreen(),
-      AttendanceLogScreen(),
-      WorkoutAndExercisesScreen(),
-      NutritionAndMealsScreen(),
-      TeamScreen(),
-      StaffAttendanceScreen(),
-      WorkTimesScreen(),
-      VacationsScreen(),
-      CashAdvancesAndPenaltiesScreen(),
-      FinanceScreen(),
-      ExpenseCategoriesScreen(),
-      BranchesScreen(),
-      ReportsScreen(),
-      SettingsScreen(),
-      SyncAndBackupScreen(),
+    final currentUser = ref.watch(currentUserProvider);
+    final rawRoles = (currentUser?['role_names'] ?? '').toString().toLowerCase();
+    final isAdminOrManager = rawRoles.contains('admin') ||
+        rawRoles.contains('manager') ||
+        rawRoles.contains('owner');
+    final isCoach = rawRoles.contains('coach') || rawRoles.contains('trainer');
+    final isSales = rawRoles.contains('sales');
+    final isReception = rawRoles.contains('reception');
+
+    bool canAccess(String key) {
+      if (isAdminOrManager) return true;
+      if (key == 'dashboard' || key == 'members' || key == 'worktimes' || key == 'staff_att') return true;
+      if (isReception) {
+        return const {
+          'invitations',
+          'leads',
+          'memberships',
+          'freezes',
+          'attendance',
+          'finance',
+        }.contains(key);
+      }
+      if (isCoach) {
+        return const {'attendance', 'pt', 'nutrition'}.contains(key);
+      }
+      if (isSales) {
+        return const {'invitations', 'leads', 'memberships', 'plans', 'categories'}.contains(key);
+      }
+      return false;
+    }
+
+    final allEntries = [
+      (key: 'dashboard', group: 'الرئيسية', icon: LucideIcons.layoutDashboard, label: 'لوحة التحكم والاستقبال', page: const ReceptionDashboardScreen()),
+      (key: 'members', group: 'التشغيل', icon: LucideIcons.users, label: 'جميع الأعضاء', page: const MembersScreen()),
+      (key: 'invitations', group: 'التشغيل', icon: LucideIcons.ticket, label: 'الدعوات', page: const InvitationsScreen()),
+      (key: 'leads', group: 'التشغيل', icon: LucideIcons.phoneCall, label: 'العملاء المحتملون', page: const LeadsScreen()),
+      (key: 'memberships', group: 'التشغيل', icon: LucideIcons.idCard, label: 'جميع الاشتراكات', page: const MembershipsScreen()),
+      (key: 'plans', group: 'التشغيل', icon: LucideIcons.tags, label: 'الباقات والأسعار', page: const PlansScreen()),
+      (key: 'categories', group: 'التشغيل', icon: LucideIcons.badgePercent, label: 'فئات الاشتراكات', page: const CategoriesScreen()),
+      (key: 'freezes', group: 'التشغيل', icon: LucideIcons.snowflake, label: 'طلبات التجميد', page: const FreezesScreen()),
+      (key: 'attendance', group: 'التشغيل', icon: LucideIcons.scanLine, label: 'الحضور والبوابة', page: const AttendanceLogScreen()),
+      (key: 'pt', group: 'التشغيل', icon: LucideIcons.dumbbell, label: 'برامج التمرين والتمارين', page: const WorkoutAndExercisesScreen()),
+      (key: 'nutrition', group: 'التشغيل', icon: LucideIcons.apple, label: 'التغذية والوجبات', page: const NutritionAndMealsScreen()),
+      (key: 'team', group: 'الفريق والموارد البشرية', icon: LucideIcons.userCog, label: 'الفريق والمدربون', page: const TeamScreen()),
+      (key: 'staff_att', group: 'الفريق والموارد البشرية', icon: LucideIcons.fingerprint, label: 'حضور الموظفين', page: const StaffAttendanceScreen()),
+      (key: 'worktimes', group: 'الفريق والموارد البشرية', icon: LucideIcons.calendarClock, label: 'جدول الورديات', page: const WorkTimesScreen()),
+      (key: 'vacations', group: 'الفريق والموارد البشرية', icon: LucideIcons.calendarRange, label: 'الإجازات', page: const VacationsScreen()),
+      (key: 'advances', group: 'الفريق والموارد البشرية', icon: LucideIcons.banknote, label: 'السلف والجزاءات', page: const CashAdvancesAndPenaltiesScreen()),
+      (key: 'finance', group: 'المالية', icon: LucideIcons.wallet, label: 'الخزنة والمصروفات', page: const FinanceScreen()),
+      (key: 'exp_cats', group: 'المالية', icon: LucideIcons.coins, label: 'فئات المصروفات', page: const ExpenseCategoriesScreen()),
+      (key: 'branches', group: 'الإدارة', icon: LucideIcons.building2, label: 'الفروع', page: const BranchesScreen()),
+      (key: 'reports', group: 'الإدارة', icon: LucideIcons.barChart3, label: 'التقارير والرواتب', page: const ReportsScreen()),
+      (key: 'activity_logs', group: 'النظام', icon: LucideIcons.clipboardList, label: 'سجل النشاطات', page: const ActivityLogsScreen()),
+      (key: 'settings', group: 'النظام', icon: LucideIcons.settings, label: 'الإعدادات', page: const SettingsScreen()),
+      (key: 'sync', group: 'النظام', icon: LucideIcons.shieldCheck, label: mode == 'sync' ? 'التزامن والباك أب' : 'النسخ الاحتياطي والترخيص', page: const SyncAndBackupScreen()),
     ];
 
-    final navItems = [
-      (group: 'الرئيسية', icon: LucideIcons.layoutDashboard, label: 'لوحة التحكم والاستقبال'),
-      (group: 'التشغيل', icon: LucideIcons.users, label: 'جميع الأعضاء'),
-      (group: 'التشغيل', icon: LucideIcons.ticket, label: 'الدعوات'),
-      (group: 'التشغيل', icon: LucideIcons.phoneCall, label: 'العملاء المحتملون'),
-      (group: 'التشغيل', icon: LucideIcons.idCard, label: 'جميع الاشتراكات'),
-      (group: 'التشغيل', icon: LucideIcons.tags, label: 'الباقات والأسعار'),
-      (group: 'التشغيل', icon: LucideIcons.badgePercent, label: 'فئات الاشتراكات'),
-      (group: 'التشغيل', icon: LucideIcons.snowflake, label: 'طلبات التجميد'),
-      (group: 'التشغيل', icon: LucideIcons.scanLine, label: 'الحضور والبوابة'),
-      (group: 'التشغيل', icon: LucideIcons.dumbbell, label: 'برامج التمرين والتمارين'),
-      (group: 'التشغيل', icon: LucideIcons.apple, label: 'التغذية والوجبات'),
-      (group: 'الفريق والموارد البشرية', icon: LucideIcons.userCog, label: 'الفريق والمدربون'),
-      (group: 'الفريق والموارد البشرية', icon: LucideIcons.fingerprint, label: 'حضور الموظفين'),
-      (group: 'الفريق والموارد البشرية', icon: LucideIcons.calendarClock, label: 'جدول الورديات'),
-      (group: 'الفريق والموارد البشرية', icon: LucideIcons.calendarRange, label: 'الإجازات'),
-      (group: 'الفريق والموارد البشرية', icon: LucideIcons.banknote, label: 'السلف والجزاءات'),
-      (group: 'المالية', icon: LucideIcons.wallet, label: 'الخزنة والمصروفات'),
-      (group: 'المالية', icon: LucideIcons.coins, label: 'فئات المصروفات'),
-      (group: 'الإدارة', icon: LucideIcons.building2, label: 'الفروع'),
-      (group: 'الإدارة', icon: LucideIcons.barChart3, label: 'التقارير والرواتب'),
-      (group: 'النظام', icon: LucideIcons.settings, label: 'الإعدادات'),
-      (group: 'النظام', icon: LucideIcons.shieldCheck, label: mode == 'sync' ? 'التزامن والباك أب' : 'النسخ الاحتياطي والترخيص'),
-    ];
+    final visibleEntries = allEntries.where((e) => canAccess(e.key)).toList();
+    final safeIndex = _selectedIndex >= visibleEntries.length ? 0 : _selectedIndex;
+    final pages = visibleEntries.map((e) => e.page).toList();
+    final navItems = visibleEntries.map((e) => (group: e.group, icon: e.icon, label: e.label)).toList();
 
     return Scaffold(
-      backgroundColor: t.paper,
+      backgroundColor: t.side,
       body: Row(
         children: [
           // Signature Matte-Black Sidebar (#0B0B0B)
@@ -149,7 +162,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                     padding: const EdgeInsets.all(12),
                     itemCount: navItems.length,
                     itemBuilder: (context, idx) {
-                      final active = _selectedIndex == idx;
+                      final active = safeIndex == idx;
                       final item = navItems[idx];
                       final showGroup = idx == 0 || navItems[idx - 1].group != item.group;
                       return Column(
@@ -170,13 +183,13 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 4),
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(999),
                               onTap: () => setState(() => _selectedIndex = idx),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                 decoration: BoxDecoration(
                                   color: active ? t.accent : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Row(
                                   children: [
@@ -203,36 +216,67 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                   ),
                 ),
 
-                // Theme Switcher & Encrypted DB Badge
+                // Current Staff Badge, Theme Switcher & Log Out
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(LucideIcons.lock, size: 14, color: t.accent),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'SQLCipher AES-256 • WAL',
-                                style: TextStyle(color: t.sideInk.withValues(alpha: 0.8), fontSize: 11, fontFamily: 'monospace'),
+                      if (currentUser != null) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 15,
+                                backgroundColor: t.accent,
+                                child: Text(
+                                  (currentUser['name'] ?? 'U').toString().substring(0, 1).toUpperCase(),
+                                  style: TextStyle(color: t.accentInk, fontWeight: FontWeight.w900, fontSize: 13),
+                                ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      (currentUser['name'] ?? '').toString(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: t.sideInk, fontSize: 12, fontWeight: FontWeight.w800),
+                                    ),
+                                    Text(
+                                      (currentUser['email'] ?? '').toString(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: t.sideInk.withValues(alpha: 0.55), fontSize: 10),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'تسجيل الخروج',
+                                icon: Icon(LucideIcons.logOut, size: 16, color: t.danger),
+                                onPressed: () async {
+                                  await ref.read(gymRepositoryProvider).logoutStaff();
+                                  ref.read(currentUserProvider.notifier).state = null;
+                                },
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
+                        const SizedBox(height: 8),
+                      ],
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: t.sideInk,
+                            backgroundColor: Colors.white.withValues(alpha: 0.05),
                             side: BorderSide(color: t.sideRule),
                             padding: const EdgeInsets.symmetric(vertical: 10),
                           ),
@@ -251,38 +295,49 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
             ),
           ),
 
-          // Main Content Stage
+          // Main Content Stage (Signature Web Rounded Stage Shell)
           Expanded(
-            child: Column(
-              children: [
-                // Topbar with Live Non-Blocking Sync Status Pill
-                Container(
-                  height: 60,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  decoration: BoxDecoration(
-                    color: t.sheet,
-                    border: Border(bottom: BorderSide(color: t.rule)),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        navItems[_selectedIndex].label,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                      ),
+            child: Container(
+              margin: const EdgeInsets.all(10),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: t.stage,
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Column(
+                children: [
+                  // Topbar with Live Non-Blocking Sync Status Pill
+                  Container(
+                    height: 62,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    decoration: BoxDecoration(
+                      color: t.sheet,
+                      border: Border(bottom: BorderSide(color: t.rule)),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          navItems[safeIndex].label,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
                       const Spacer(),
                       ValueListenableBuilder<SyncHealthSnapshot>(
                         valueListenable: syncEngine.health,
-                        builder: (context, snap, _) => _SyncStatusPill(
-                          snapshot: snap,
-                          onTap: () => setState(() => _selectedIndex = 3),
-                        ),
+                        builder: (context, snap, _) {
+                          final syncIdx = visibleEntries.indexWhere((e) => e.key == 'sync');
+                          return _SyncStatusPill(
+                            snapshot: snap,
+                            onTap: syncIdx >= 0 ? () => setState(() => _selectedIndex = syncIdx) : () {},
+                          );
+                        },
                       ),
                     ],
                   ),
                 ),
-                Expanded(child: pages[_selectedIndex]),
+                Expanded(child: pages[safeIndex]),
               ],
             ),
+          ),
           ),
         ],
       ),

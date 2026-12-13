@@ -184,7 +184,7 @@ class DumbbellTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      scaffoldBackgroundColor: tokens.paper,
+      scaffoldBackgroundColor: tokens.backdrop,
       cardColor: tokens.sheet,
       dividerColor: tokens.rule,
       colorScheme: ColorScheme(
@@ -199,32 +199,61 @@ class DumbbellTheme {
         onSurface: tokens.ink,
       ),
       textTheme: baseText,
+      dialogTheme: DialogThemeData(
+        backgroundColor: tokens.sheet,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      ),
+      cardTheme: CardThemeData(
+        color: tokens.sheet,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: tokens.rule),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: tokens.paper,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: tokens.rule),
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: tokens.rule),
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: tokens.accent, width: 1.8),
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide(color: tokens.accent, width: 2),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: tokens.accent,
           foregroundColor: tokens.accentInk,
-          textStyle: GoogleFonts.cairo(fontWeight: FontWeight.w700),
+          textStyle: GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: tokens.ink,
+          backgroundColor: tokens.paper,
+          side: BorderSide(color: tokens.rule),
+          textStyle: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 13),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: tokens.ink2,
+          textStyle: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 13),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         ),
       ),
       extensions: [tokens],

@@ -4,6 +4,7 @@ import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/core/database/local_database.dart';
 import 'package:dumbbell_desktop/features/onboarding/activation_screen.dart';
+import 'package:dumbbell_desktop/features/onboarding/staff_login_screen.dart';
 import 'package:dumbbell_desktop/shared/layout/desktop_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -99,6 +100,8 @@ class _DumbbellDesktopAppState extends ConsumerState<DumbbellDesktopApp> {
 
       ref.read(isActivatedProvider.notifier).state = isActivated;
       if (isActivated) {
+        ref.read(currentUserProvider.notifier).state =
+            await ref.read(gymRepositoryProvider).restoreLoggedInUser();
         await ref.read(syncEngineProvider).start();
       }
 
@@ -117,6 +120,7 @@ class _DumbbellDesktopAppState extends ConsumerState<DumbbellDesktopApp> {
     final themeMode = ref.watch(themeModeProvider);
     final brandHex = ref.watch(brandHexProvider);
     final isActivated = ref.watch(isActivatedProvider);
+    final currentUser = ref.watch(currentUserProvider);
     final accent = DumbbellTheme.parseBrandHex(brandHex);
 
     Widget home;
@@ -124,8 +128,12 @@ class _DumbbellDesktopAppState extends ConsumerState<DumbbellDesktopApp> {
       home = _BootErrorView(error: _bootError!, onRetry: _bootstrap);
     } else if (!_ready) {
       home = const _BootSplashView();
+    } else if (!isActivated) {
+      home = const ActivationScreen();
+    } else if (currentUser == null) {
+      home = const StaffLoginScreen();
     } else {
-      home = isActivated ? const DesktopShell() : const ActivationScreen();
+      home = const DesktopShell();
     }
 
     return MaterialApp(

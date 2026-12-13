@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:bcrypt/bcrypt.dart';
 import 'package:dumbbell_desktop/core/database/local_database.dart';
 import 'package:dumbbell_desktop/core/security/secure_vault.dart';
 import 'package:uuid/uuid.dart';
@@ -463,6 +464,15 @@ class GymRepository {
       }
     }, notifyTables: {'clients', 'memberships', 'transactions', 'membership_installments', 'check_ins'});
 
+    await logActivity(
+      action: 'create_member',
+      entityType: 'client',
+      entityUuid: clientUuid,
+      description: withMembership
+          ? 'تسجيل عضو جديد: ${fullName.trim()} ($clientCode) + اشتراك $membershipCode (مدفوع ${paidNow.toStringAsFixed(0)} ج.م)'
+          : 'تسجيل عضو جديد: ${fullName.trim()} ($clientCode)',
+    );
+
     return {
       'client_uuid': clientUuid,
       'client_code': clientCode,
@@ -719,6 +729,13 @@ class GymRepository {
       }
     }, notifyTables: {'memberships', 'transactions', 'membership_installments', 'check_ins'});
 
+    await logActivity(
+      action: 'create_membership',
+      entityType: 'membership',
+      entityUuid: membershipUuid,
+      description: 'تفعيل اشتراك ($membershipCode) للعضو $clientName (مدفوع ${paidNow.toStringAsFixed(0)} ج.م)',
+    );
+
     return {
       'membership_uuid': membershipUuid,
       'membership_code': membershipCode,
@@ -892,6 +909,13 @@ class GymRepository {
           });
     }, notifyTables: {'memberships', 'transactions', 'membership_installments'});
 
+    await logActivity(
+      action: 'collect_balance',
+      entityType: 'membership',
+      entityUuid: membershipUuid,
+      description: 'تحصيل مبلغ ${collectAmt.toStringAsFixed(0)} ج.م لاشتراك (${mem['code']})',
+    );
+
     return {
       'membership_code': mem['code'],
       'collected': collectAmt,
@@ -993,6 +1017,13 @@ class GymRepository {
             'updated_at': nowIso,
           });
     }, notifyTables: {'expenses', 'transactions'});
+
+    await logActivity(
+      action: 'record_expense',
+      entityType: 'expense',
+      entityUuid: expUuid,
+      description: 'تسجيل مصروف ${abs.toStringAsFixed(0)} ج.م: ${notes.trim()}',
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -2665,6 +2696,178 @@ class GymRepository {
         await txn.update('meals', data, where: 'sync_uuid = ?', whereArgs: [targetUuid]);
       }
     }, notifyTables: {'meals'});
+  }
+
+  // ---------------------------------------------------------------------------
+  // Staff Offline Authentication & Full Activity Audit Log
+  // ---------------------------------------------------------------------------
+
+  Future<bool> hasAnyStaffUsers() async {
+    final rows = await db.db.query('users', columns: ['id'], limit: 1);
+    return rows.isNotEmpty;
+  }
+
+  Future<Map<String, Object?>?> restoreLoggedInUser() async {
+    final uuid = await db.getState('logged_in_user_uuid');
+    if (uuid == null || uuid.isEmpty) return null;
+    final rows = await db.db.query(
+      'users',
+      where: 'sync_uuid = ? AND is_active = 1',
+      whereArgs: [uuid],
+      limit: 1,
+    );
+    return rows.isNotEmpty ? rows.first : null;
+  }
+
+  Future<Map<String, Object?>> authenticateStaff({
+    required String identifier,
+    required String password,
+  }) async {
+    final id = identifier.trim().toLowerCase();
+    if (id.isEmpty || password.isEmpty) {
+      throw Exception('يرجى إدخال البريد الإلكتروني وكلمة المرور.');
+    }
+    final rows = await db.db.query(
+      'users',
+      where: '(LOWER(email) = ? OR phone = ?)',
+      whereArgs: [id, identifier.trim()],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      throw Exception('بيانات الدخول غير صحيحة.');
+    }
+    final user = rows.first;
+    if ((user['is_active'] as num?)?.toInt() == 0) {
+      throw Exception('هذا الحساب موقوف حالياً.');
+    }
+
+    final storedHash = (user['password'] ?? '').toString();
+    if (storedHash.isEmpty) {
+      throw Exception('لم يتم مزامنة كلمة المرور لهذا الحساب بعد. قم بالمزامنة أولاً.');
+    }
+    final normalizedHash = storedHash.startsWith(r'$2y$')
+        ? '\$2a\$${storedHash.substring(4)}'
+        : storedHash;
+    final ok = BCrypt.checkpw(password, normalizedHash);
+    if (!ok) {
+      await logActivity(
+        userUuid: user['sync_uuid']?.toString(),
+        userName: user['name']?.toString(),
+        action: 'login_failed',
+        entityType: 'user',
+        entityUuid: user['sync_uuid']?.toString(),
+        description: 'محاولة تسجيل دخول فاشلة للحساب ${user['email'] ?? user['name']}',
+      );
+      throw Exception('كلمة المرور غير صحيحة.');
+    }
+
+    final userUuid = user['sync_uuid'].toString();
+    await db.setState('logged_in_user_uuid', userUuid);
+    await logActivity(
+      userUuid: userUuid,
+      userName: user['name']?.toString(),
+      action: 'login',
+      entityType: 'user',
+      entityUuid: userUuid,
+      description: 'تسجيل دخول الموظف ${user['name']}',
+    );
+    return user;
+  }
+
+  Future<Map<String, Object?>> createInitialAdminUser({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final nowIso = DateTime.now().toIso8601String();
+    final uuid = _uuid.v4();
+    final hash = BCrypt.hashpw(password, BCrypt.gensalt());
+    final row = {
+      'sync_uuid': uuid,
+      'sync_version': 1,
+      'name': name.trim(),
+      'email': email.trim().toLowerCase(),
+      'password': hash,
+      'role_names': '["admin"]',
+      'is_active': 1,
+      'salary': 0.0,
+      'created_at': nowIso,
+      'updated_at': nowIso,
+    };
+    await db.db.insert('users', row);
+    await db.setState('logged_in_user_uuid', uuid);
+    await logActivity(
+      userUuid: uuid,
+      userName: name.trim(),
+      action: 'login',
+      entityType: 'user',
+      entityUuid: uuid,
+      description: 'إنشاء حساب المدير الأول وتسجيل الدخول: ${name.trim()}',
+    );
+    return row;
+  }
+
+  Future<void> logoutStaff() async {
+    final current = await restoreLoggedInUser();
+    if (current != null) {
+      await logActivity(
+        userUuid: current['sync_uuid']?.toString(),
+        userName: current['name']?.toString(),
+        action: 'logout',
+        entityType: 'user',
+        entityUuid: current['sync_uuid']?.toString(),
+        description: 'تسجيل خروج الموظف ${current['name']}',
+      );
+    }
+    await db.setState('logged_in_user_uuid', '');
+  }
+
+  Future<void> logActivity({
+    String? userUuid,
+    String? userName,
+    required String action,
+    String? entityType,
+    String? entityUuid,
+    required String description,
+  }) async {
+    final actor = (userUuid == null || userName == null) ? await restoreLoggedInUser() : null;
+    await db.db.insert('activity_logs', {
+      'sync_uuid': _uuid.v4(),
+      'user_uuid': userUuid ?? actor?['sync_uuid']?.toString(),
+      'user_name': userName ?? actor?['name']?.toString() ?? 'النظام',
+      'action': action,
+      'entity_type': entityType,
+      'entity_uuid': entityUuid,
+      'description': description,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+    db.notifyTablesChanged({'activity_logs'});
+  }
+
+  Future<List<Map<String, Object?>>> listActivityLogs({
+    String query = '',
+    String action = 'all',
+    int limit = 200,
+  }) {
+    final where = <String>[];
+    final args = <Object?>[];
+    if (action != 'all' && action.isNotEmpty) {
+      where.add('action = ?');
+      args.add(action);
+    }
+    final q = query.trim();
+    if (q.isNotEmpty) {
+      where.add('(description LIKE ? OR user_name LIKE ?)');
+      args.addAll(['%$q%', '%$q%']);
+    }
+    final whereSql = where.isEmpty ? null : where.join(' AND ');
+    return db.db.query(
+      'activity_logs',
+      where: whereSql,
+      whereArgs: args,
+      orderBy: 'created_at DESC',
+      limit: limit,
+    );
   }
 
 

@@ -416,6 +416,35 @@ void main() {
     ]);
     expect(applied, 5);
   });
+
+  test('Staff offline bcrypt authentication and full activity audit log', () async {
+    final repo = GymRepository(db: db, vault: vault);
+    final admin = await repo.createInitialAdminUser(
+      name: 'Manager Mostafa',
+      email: 'mostafa@profit.com',
+      password: 'Secret123!',
+    );
+    expect(admin['email'], 'mostafa@profit.com');
+
+    await repo.logoutStaff();
+    expect(await repo.restoreLoggedInUser(), isNull);
+
+    await expectLater(
+      repo.authenticateStaff(identifier: 'mostafa@profit.com', password: 'wrong'),
+      throwsException,
+    );
+
+    final authed = await repo.authenticateStaff(
+      identifier: 'mostafa@profit.com',
+      password: 'Secret123!',
+    );
+    expect(authed['name'], 'Manager Mostafa');
+
+    final logs = await repo.listActivityLogs();
+    expect(logs.any((l) => l['action'] == 'login'), isTrue);
+    expect(logs.any((l) => l['action'] == 'login_failed'), isTrue);
+    expect(logs.any((l) => l['action'] == 'logout'), isTrue);
+  });
 }
 
 class _TestBackupEngine extends EncryptedBackupEngine {

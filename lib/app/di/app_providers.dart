@@ -58,3 +58,4 @@ final brandHexProvider = StateProvider<String>((_) => '#FFD400');
 final gymNameProvider = StateProvider<String>((_) => 'Dumbbell Gym');
 final desktopModeProvider = StateProvider<String>((_) => 'sync');
 final isActivatedProvider = StateProvider<bool>((_) => false);
+final currentUserProvider = StateProvider<Map<String, Object?>?>((_) => null);
