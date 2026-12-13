@@ -80,6 +80,17 @@ class LocalDatabase {
           await database.rawQuery('PRAGMA busy_timeout = 5000;');
         },
         onCreate: _createSchema,
+        onOpen: (database) async {
+          final cols = await database.rawQuery('PRAGMA table_info(memberships)');
+          final hasMembershipType = cols.any((c) => c['name'] == 'membership_type');
+          if (!hasMembershipType) {
+            await database.execute(
+              "ALTER TABLE memberships ADD COLUMN membership_type TEXT NOT NULL DEFAULT 'mix';",
+            );
+          }
+          await _createPhase3HrTables(database);
+          await _createPhase4Tables(database);
+        },
       ),
     );
   }
@@ -429,6 +440,7 @@ class LocalDatabase {
         total_sessions INTEGER,
         sessions_used INTEGER NOT NULL DEFAULT 0,
         invitation_limit INTEGER NOT NULL DEFAULT 0,
+        membership_type TEXT NOT NULL DEFAULT 'mix',
         payment_method INTEGER NOT NULL DEFAULT 1,
         notes TEXT,
         created_at TEXT,
@@ -570,6 +582,165 @@ class LocalDatabase {
         source TEXT,
         notes TEXT,
         next_follow_up_date TEXT,
+        created_at TEXT,
+        updated_at TEXT
+      );
+    ''');
+
+    await _createPhase3HrTables(database);
+    await _createPhase4Tables(database);
+  }
+
+  static Future<void> _createPhase3HrTables(Database database) async {
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS attendances (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT NOT NULL UNIQUE,
+        sync_version INTEGER NOT NULL DEFAULT 1,
+        branch_uuid TEXT,
+        user_uuid TEXT NOT NULL,
+        check_in TEXT,
+        check_out TEXT,
+        status TEXT NOT NULL DEFAULT 'present',
+        delay_duration INTEGER NOT NULL DEFAULT 0,
+        overtime_duration INTEGER NOT NULL DEFAULT 0,
+        early_checkout_duration INTEGER NOT NULL DEFAULT 0,
+        total_break_duration INTEGER NOT NULL DEFAULT 0,
+        notes TEXT,
+        created_at TEXT,
+        updated_at TEXT
+      );
+    ''');
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS vacations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT NOT NULL UNIQUE,
+        sync_version INTEGER NOT NULL DEFAULT 1,
+        branch_uuid TEXT,
+        user_uuid TEXT NOT NULL,
+        from_date TEXT NOT NULL,
+        to_date TEXT NOT NULL,
+        type TEXT NOT NULL DEFAULT 'annual',
+        day_of_week TEXT,
+        reason TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        approved_by_uuid TEXT,
+        approved_at TEXT,
+        rejected_by_uuid TEXT,
+        rejected_at TEXT,
+        rejection_reason TEXT,
+        created_at TEXT,
+        updated_at TEXT
+      );
+    ''');
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS cash_advances (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT NOT NULL UNIQUE,
+        sync_version INTEGER NOT NULL DEFAULT 1,
+        branch_uuid TEXT,
+        user_uuid TEXT NOT NULL,
+        amount REAL NOT NULL DEFAULT 0,
+        remaining_amount REAL NOT NULL DEFAULT 0,
+        reason TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        approved_by_uuid TEXT,
+        approved_at TEXT,
+        rejected_by_uuid TEXT,
+        rejected_at TEXT,
+        rejection_reason TEXT,
+        created_at TEXT,
+        updated_at TEXT
+      );
+    ''');
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS penalties (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT NOT NULL UNIQUE,
+        sync_version INTEGER NOT NULL DEFAULT 1,
+        branch_uuid TEXT,
+        user_uuid TEXT NOT NULL,
+        created_by_id_uuid TEXT,
+        amount REAL NOT NULL DEFAULT 0,
+        reason TEXT,
+        date TEXT NOT NULL,
+        created_at TEXT,
+        updated_at TEXT
+      );
+    ''');
+  }
+
+  static Future<void> _createPhase4Tables(Database database) async {
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS work_times (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT NOT NULL UNIQUE,
+        sync_version INTEGER NOT NULL DEFAULT 1,
+        branch_uuid TEXT,
+        user_uuid TEXT NOT NULL,
+        day_of_week TEXT NOT NULL,
+        start_time TEXT NOT NULL,
+        end_time TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT,
+        updated_at TEXT
+      );
+    ''');
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS programs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT NOT NULL UNIQUE,
+        sync_version INTEGER NOT NULL DEFAULT 1,
+        coach_uuid TEXT,
+        name TEXT NOT NULL,
+        description TEXT,
+        is_public INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT,
+        updated_at TEXT
+      );
+    ''');
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS exercises (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT NOT NULL UNIQUE,
+        sync_version INTEGER NOT NULL DEFAULT 1,
+        name TEXT NOT NULL,
+        description TEXT,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT,
+        updated_at TEXT
+      );
+    ''');
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS nutrition_programs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT NOT NULL UNIQUE,
+        sync_version INTEGER NOT NULL DEFAULT 1,
+        coach_uuid TEXT,
+        name TEXT NOT NULL,
+        description TEXT,
+        is_public INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT,
+        updated_at TEXT
+      );
+    ''');
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS meals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT NOT NULL UNIQUE,
+        sync_version INTEGER NOT NULL DEFAULT 1,
+        coach_uuid TEXT,
+        name TEXT NOT NULL,
+        description TEXT,
+        category TEXT,
+        is_active INTEGER NOT NULL DEFAULT 1,
         created_at TEXT,
         updated_at TEXT
       );

@@ -1,10 +1,18 @@
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/core/sync/background_sync_engine.dart';
+import 'package:dumbbell_desktop/features/admin/branches_and_settings_screens.dart';
+import 'package:dumbbell_desktop/features/checkin/attendance_log_screen.dart';
 import 'package:dumbbell_desktop/features/dashboard/reception_dashboard_screen.dart';
+import 'package:dumbbell_desktop/features/finance/expense_categories_screen.dart';
 import 'package:dumbbell_desktop/features/finance/finance_screen.dart';
+import 'package:dumbbell_desktop/features/members/invitations_and_leads_screens.dart';
 import 'package:dumbbell_desktop/features/members/members_screen.dart';
+import 'package:dumbbell_desktop/features/memberships/memberships_and_plans_screen.dart';
+import 'package:dumbbell_desktop/features/pt_nutrition/pt_nutrition_and_worktime_screens.dart';
+import 'package:dumbbell_desktop/features/reports/reports_screen.dart';
 import 'package:dumbbell_desktop/features/sync_center/sync_and_backup_screen.dart';
+import 'package:dumbbell_desktop/features/team/team_and_hr_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -32,15 +40,51 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final pages = const [
       ReceptionDashboardScreen(),
       MembersScreen(),
+      InvitationsScreen(),
+      LeadsScreen(),
+      MembershipsScreen(),
+      PlansScreen(),
+      CategoriesScreen(),
+      FreezesScreen(),
+      AttendanceLogScreen(),
+      WorkoutAndExercisesScreen(),
+      NutritionAndMealsScreen(),
+      TeamScreen(),
+      StaffAttendanceScreen(),
+      WorkTimesScreen(),
+      VacationsScreen(),
+      CashAdvancesAndPenaltiesScreen(),
       FinanceScreen(),
+      ExpenseCategoriesScreen(),
+      BranchesScreen(),
+      ReportsScreen(),
+      SettingsScreen(),
       SyncAndBackupScreen(),
     ];
 
     final navItems = [
-      (LucideIcons.layoutDashboard, 'الاستقبال والـ Check-In'),
-      (LucideIcons.users, 'الأعضاء والاشتراكات'),
-      (LucideIcons.wallet, 'الخزنة والمصروفات'),
-      (LucideIcons.shieldCheck, mode == 'sync' ? 'التزامن والباك أب' : 'النسخ الاحتياطي والترخيص'),
+      (group: 'الرئيسية', icon: LucideIcons.layoutDashboard, label: 'لوحة التحكم والاستقبال'),
+      (group: 'التشغيل', icon: LucideIcons.users, label: 'جميع الأعضاء'),
+      (group: 'التشغيل', icon: LucideIcons.ticket, label: 'الدعوات'),
+      (group: 'التشغيل', icon: LucideIcons.phoneCall, label: 'العملاء المحتملون'),
+      (group: 'التشغيل', icon: LucideIcons.idCard, label: 'جميع الاشتراكات'),
+      (group: 'التشغيل', icon: LucideIcons.tags, label: 'الباقات والأسعار'),
+      (group: 'التشغيل', icon: LucideIcons.badgePercent, label: 'فئات الاشتراكات'),
+      (group: 'التشغيل', icon: LucideIcons.snowflake, label: 'طلبات التجميد'),
+      (group: 'التشغيل', icon: LucideIcons.scanLine, label: 'الحضور والبوابة'),
+      (group: 'التشغيل', icon: LucideIcons.dumbbell, label: 'برامج التمرين والتمارين'),
+      (group: 'التشغيل', icon: LucideIcons.apple, label: 'التغذية والوجبات'),
+      (group: 'الفريق والموارد البشرية', icon: LucideIcons.userCog, label: 'الفريق والمدربون'),
+      (group: 'الفريق والموارد البشرية', icon: LucideIcons.fingerprint, label: 'حضور الموظفين'),
+      (group: 'الفريق والموارد البشرية', icon: LucideIcons.calendarClock, label: 'جدول الورديات'),
+      (group: 'الفريق والموارد البشرية', icon: LucideIcons.calendarRange, label: 'الإجازات'),
+      (group: 'الفريق والموارد البشرية', icon: LucideIcons.banknote, label: 'السلف والجزاءات'),
+      (group: 'المالية', icon: LucideIcons.wallet, label: 'الخزنة والمصروفات'),
+      (group: 'المالية', icon: LucideIcons.coins, label: 'فئات المصروفات'),
+      (group: 'الإدارة', icon: LucideIcons.building2, label: 'الفروع'),
+      (group: 'الإدارة', icon: LucideIcons.barChart3, label: 'التقارير والرواتب'),
+      (group: 'النظام', icon: LucideIcons.settings, label: 'الإعدادات'),
+      (group: 'النظام', icon: LucideIcons.shieldCheck, label: mode == 'sync' ? 'التزامن والباك أب' : 'النسخ الاحتياطي والترخيص'),
     ];
 
     return Scaffold(
@@ -99,41 +143,61 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                 ),
                 Divider(height: 1, color: t.sideRule),
 
-                // Navigation Rail
+                // Grouped Navigation Rail (matching Web Sidebar)
                 Expanded(
-                  child: ListView.separated(
+                  child: ListView.builder(
                     padding: const EdgeInsets.all(12),
                     itemCount: navItems.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 6),
                     itemBuilder: (context, idx) {
                       final active = _selectedIndex == idx;
-                      final (icon, label) = navItems[idx];
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () => setState(() => _selectedIndex = idx),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: active ? t.accent : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(icon, size: 18, color: active ? t.accentInk : t.sideInk.withValues(alpha: 0.75)),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  label,
-                                  style: TextStyle(
-                                    color: active ? t.accentInk : t.sideInk.withValues(alpha: 0.9),
-                                    fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                                    fontSize: 13,
-                                  ),
+                      final item = navItems[idx];
+                      final showGroup = idx == 0 || navItems[idx - 1].group != item.group;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (showGroup)
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(12, idx == 0 ? 4 : 14, 12, 6),
+                              child: Text(
+                                item.group,
+                                style: TextStyle(
+                                  color: t.sideInk.withValues(alpha: 0.45),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
-                            ],
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => setState(() => _selectedIndex = idx),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: active ? t.accent : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(item.icon, size: 17, color: active ? t.accentInk : t.sideInk.withValues(alpha: 0.75)),
+                                    const SizedBox(width: 11),
+                                    Expanded(
+                                      child: Text(
+                                        item.label,
+                                        style: TextStyle(
+                                          color: active ? t.accentInk : t.sideInk.withValues(alpha: 0.9),
+                                          fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       );
                     },
                   ),
@@ -202,7 +266,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                   child: Row(
                     children: [
                       Text(
-                        navItems[_selectedIndex].$2,
+                        navItems[_selectedIndex].label,
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                       ),
                       const Spacer(),

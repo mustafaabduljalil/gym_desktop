@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
+import 'package:dumbbell_desktop/features/members/member_profile_modal.dart';
+import 'package:dumbbell_desktop/features/members/membership_modals.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -50,13 +52,31 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _searchCtrl,
-            onChanged: _search,
-            decoration: const InputDecoration(
-              hintText: 'بحث فوري بالاسم أو الكود أو رقم الهاتف (FTS5)...',
-              prefixIcon: Icon(LucideIcons.search, size: 18),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: _search,
+                  decoration: const InputDecoration(
+                    hintText: 'بحث فوري بالاسم أو الكود أو رقم الهاتف (FTS5)...',
+                    prefixIcon: Icon(LucideIcons.search, size: 18),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: () => showAddMembershipModal(context, ref),
+                icon: const Icon(LucideIcons.creditCard, size: 16),
+                label: const Text('إضافة اشتراك'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                onPressed: () => showMemberOnboardingModal(context, ref),
+                icon: const Icon(LucideIcons.userPlus, size: 16),
+                label: const Text('عضو جديد'),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           Expanded(
@@ -74,20 +94,51 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                           DataColumn(label: Text('الكود')),
                           DataColumn(label: Text('الاسم')),
                           DataColumn(label: Text('الهاتف')),
+                          DataColumn(label: Text('الباقة')),
                           DataColumn(label: Text('حالة الاشتراك')),
                           DataColumn(label: Text('تاريخ الانتهاء')),
                           DataColumn(label: Text('المتبقي')),
+                          DataColumn(label: Text('إجراءات')),
                         ],
                         rows: _members.map((m) {
                           final status = (m['latest_status'] ?? '—').toString();
                           final rem = (m['latest_remaining'] as num?)?.toDouble() ?? 0.0;
+                          final memUuid = m['latest_membership_uuid']?.toString();
+                          final clientUuid = m['sync_uuid']?.toString() ?? '';
                           return DataRow(cells: [
                             DataCell(Text((m['code'] ?? '').toString(), style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700))),
-                            DataCell(Text((m['full_name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
+                            DataCell(
+                              InkWell(
+                                onTap: clientUuid.isNotEmpty ? () => showMemberProfileModal(context, ref, clientUuid) : null,
+                                child: Text((m['full_name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700, decoration: TextDecoration.underline)),
+                              ),
+                            ),
                             DataCell(Text((m['phone'] ?? '—').toString())),
+                            DataCell(Text((m['latest_plan_name'] ?? '—').toString())),
                             DataCell(Text(status, style: TextStyle(color: status == 'active' ? t.success : t.danger, fontWeight: FontWeight.w700))),
                             DataCell(Text((m['latest_end_date'] ?? '—').toString())),
                             DataCell(Text(rem > 0 ? '${rem.toStringAsFixed(0)} ج.م' : 'خالص')),
+                            DataCell(Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TextButton(
+                                  onPressed: () => showAddMembershipModal(context, ref, initialClient: m),
+                                  child: const Text('اشتراك / تجديد'),
+                                ),
+                                if (rem > 0 && memUuid != null && memUuid.isNotEmpty)
+                                  TextButton(
+                                    onPressed: () => showCollectBalanceModal(
+                                      context,
+                                      ref,
+                                      membershipUuid: memUuid,
+                                      memberName: (m['full_name'] ?? '').toString(),
+                                      memberCode: (m['code'] ?? '').toString(),
+                                      remainingAmount: rem,
+                                    ),
+                                    child: Text('تحصيل', style: TextStyle(color: t.caution, fontWeight: FontWeight.w800)),
+                                  ),
+                              ],
+                            )),
                           ]);
                         }).toList(),
                       ),

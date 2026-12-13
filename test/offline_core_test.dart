@@ -149,6 +149,217 @@ void main() {
     expect(safety, isNotNull);
     expect(await db.db.query('clients'), isNotEmpty);
   });
+
+  test('web-parity registration supports plan, trainer, type, payment method, and balance collection', () async {
+    final repo = GymRepository(db: db, vault: vault);
+    await db.db.insert('users', {
+      'sync_uuid': 'tr-uuid-1',
+      'sync_version': 1,
+      'name': 'Captain Ali',
+      'role_names': '["coach"]',
+      'is_active': 1,
+    });
+    await db.db.insert('membership_plans', {
+      'sync_uuid': 'pl-uuid-1',
+      'sync_version': 1,
+      'name': '3 Months VIP',
+      'duration_days': 90,
+      'price': 2400,
+      'is_active': 1,
+    });
+
+    final trainers = await repo.listTrainers();
+    expect(trainers.any((t) => t['sync_uuid'] == 'tr-uuid-1'), isTrue);
+
+    final reg = await repo.quickRegisterMember(
+      fullName: 'Sara Hassan',
+      phone: '01099887766',
+      totalPrice: 2400,
+      paidNow: 1000,
+      durationDays: 90,
+      planUuid: 'pl-uuid-1',
+      trainerUuid: 'tr-uuid-1',
+      membershipType: 'female',
+      forceInstallment: true,
+      dueDateIso: '2026-12-31',
+      paymentMethod: 2,
+      checkInImmediately: true,
+    );
+
+    final memUuid = reg['membership_uuid'].toString();
+    final mem = (await db.db.query('memberships', where: 'sync_uuid = ?', whereArgs: [memUuid])).first;
+    expect(mem['trainer_uuid'], 'tr-uuid-1');
+    expect(mem['membership_plan_uuid'], 'pl-uuid-1');
+    expect(mem['membership_type'], 'female');
+    expect(mem['payment_method'], 2);
+    expect((mem['remaining_amount'] as num).toDouble(), 1400);
+
+    final checkIns = await db.db.query('check_ins', where: 'membership_uuid = ?', whereArgs: [memUuid]);
+    expect(checkIns, hasLength(1));
+
+    final collected = await repo.collectBalance(
+      membershipUuid: memUuid,
+      amount: 1400,
+      paymentMethod: 3,
+    );
+    expect((collected['remaining'] as num).toDouble(), 0.0);
+
+    final memAfter = (await db.db.query('memberships', where: 'sync_uuid = ?', whereArgs: [memUuid])).first;
+    expect((memAfter['remaining_amount'] as num).toDouble(), 0.0);
+    expect(memAfter['is_installment'], 0);
+
+    final inst = (await db.db.query('membership_installments', where: 'membership_uuid = ?', whereArgs: [memUuid])).first;
+    expect(inst['status'], 'paid');
+  });
+
+  test('Phase 1 CRUD: category, plan, freeze, invitation, lead, expense category work offline & enqueue outbox', () async {
+    final repo = GymRepository(db: db, vault: vault);
+
+    await repo.saveCategory(name: 'VIP Gold');
+    final cats = await repo.listCategories();
+    expect(cats.any((c) => c['name'] == 'VIP Gold'), isTrue);
+    final catUuid = cats.firstWhere((c) => c['name'] == 'VIP Gold')['sync_uuid'].toString();
+
+    await repo.savePlan(
+      name: 'Annual VIP',
+      durationDays: 365,
+      price: 6000,
+      categoryUuid: catUuid,
+      invitationLimit: 2,
+    );
+    final plans = await repo.listAllPlans();
+    expect(plans.any((p) => p['name'] == 'Annual VIP'), isTrue);
+    final planUuid = plans.firstWhere((p) => p['name'] == 'Annual VIP')['sync_uuid'].toString();
+
+    final reg = await repo.quickRegisterMember(
+      fullName: 'Khaled Omar',
+      phone: '01122334455',
+      totalPrice: 6000,
+      paidNow: 6000,
+      durationDays: 365,
+      planUuid: planUuid,
+      categoryUuid: catUuid,
+      invitationLimit: 2,
+    );
+    final memUuid = reg['membership_uuid'].toString();
+    final origEnd = reg['end_date'].toString();
+
+    await repo.createFreeze(
+      membershipUuid: memUuid,
+      fromDateIso: '2026-12-20',
+      toDateIso: '2026-12-26',
+      notes: 'Travel',
+    );
+    final memAfterFreeze = (await db.db.query('memberships', where: 'sync_uuid = ?', whereArgs: [memUuid])).first;
+    expect(memAfterFreeze['adjusted_end_date'] != origEnd, isTrue);
+
+    final invCode = await repo.createInvitation(membershipUuid: memUuid, guestName: 'Guest 1');
+    expect(invCode, startsWith('INV-'));
+
+    await repo.saveLead(fullName: 'New Prospect', phone: '01555667788', source: 'Instagram');
+    final leads = await repo.listLeads(query: 'Prospect');
+    expect(leads, hasLength(1));
+
+    await repo.saveExpenseCategory(nameAr: 'صيانة', nameEn: 'Maintenance');
+    final expCats = await repo.listExpenseCategories();
+    expect(expCats.any((e) => e['name_ar'] == 'صيانة'), isTrue);
+  });
+
+  test('Phase 2: membership transfer, branch CRUD, settings save, and dashboard alerts', () async {
+    final repo = GymRepository(db: db, vault: vault);
+
+    await repo.saveBranch(name: 'Maadi Branch', code: 'BR-MD', capacity: 200);
+    final branches = await repo.listAllBranches();
+    expect(branches.any((b) => b['name'] == 'Maadi Branch'), isTrue);
+
+    await repo.saveSettings(brandColor: '#FFD400', floorDisplayStyle: 'bar', workingHours: '6am-12am');
+    final settings = await repo.getSettings();
+    expect(settings?['floor_display_style'], 'bar');
+
+    final a = await repo.quickRegisterMember(
+      fullName: 'Sender Member',
+      phone: '01011112222',
+      totalPrice: 1200,
+      paidNow: 1200,
+      durationDays: 5,
+    );
+    final b = await repo.quickRegisterMember(
+      fullName: 'Receiver Member',
+      phone: '01033334444',
+      totalPrice: 0,
+      paidNow: 0,
+      durationDays: 1,
+      withMembership: false,
+    );
+
+    final metrics = await repo.getDashboardMetrics();
+    expect((metrics['expiring_soon'] as List).isNotEmpty, isTrue);
+
+    final newCode = await repo.transferMembership(
+      sourceMembershipUuid: a['membership_uuid'].toString(),
+      targetClientUuid: b['client_uuid'].toString(),
+    );
+    expect(newCode, isNotEmpty);
+
+    final oldMem = (await db.db.query('memberships', where: 'sync_uuid = ?', whereArgs: [a['membership_uuid']])).first;
+    expect(oldMem['status'], 'transferred');
+  });
+
+  test('Phase 3: team user, staff attendance, vacation, cash advance, penalty & payroll report', () async {
+    final repo = GymRepository(db: db, vault: vault);
+    await repo.saveTeamUser(name: 'Coach Omar', roleName: 'coach', salary: 5000);
+    final coaches = await repo.listTeamUsers(roleGroup: 'coaches');
+    expect(coaches.any((u) => u['name'] == 'Coach Omar'), isTrue);
+    final coachUuid = coaches.firstWhere((u) => u['name'] == 'Coach Omar')['sync_uuid'].toString();
+
+    await repo.staffCheckIn(userUuid: coachUuid);
+    final att = await repo.listStaffAttendances();
+    expect(att.any((a) => a['user_uuid'] == coachUuid), isTrue);
+    await repo.staffCheckOut(att.first['sync_uuid'].toString());
+
+    await repo.createVacation(userUuid: coachUuid, fromDateIso: '2026-12-20', toDateIso: '2026-12-21');
+    final vacs = await repo.listVacations();
+    expect(vacs, isNotEmpty);
+
+    await repo.createCashAdvance(userUuid: coachUuid, amount: 1000, reason: 'Advance');
+    await repo.createPenalty(
+      userUuid: coachUuid,
+      amount: 250,
+      dateIso: DateTime.now().toIso8601String().substring(0, 10),
+      reason: 'Late',
+    );
+
+    final month = DateTime.now().toIso8601String().substring(0, 7);
+    final payroll = await repo.getPayrollReport(monthPrefix: month);
+    final row = payroll.firstWhere((r) => r['user_uuid'] == coachUuid);
+    expect(row['net_salary'], 3750.0);
+  });
+
+  test('Phase 4: worktime, workout programs, exercises, nutrition programs & meals', () async {
+    final repo = GymRepository(db: db, vault: vault);
+    await repo.saveTeamUser(name: 'Coach Sami', roleName: 'coach', salary: 4000);
+    final coachUuid = (await repo.listTeamUsers(roleGroup: 'coaches')).first['sync_uuid'].toString();
+
+    await repo.saveWorkTime(
+      userUuid: coachUuid,
+      dayOfWeek: 'saturday',
+      startTime: '09:00',
+      endTime: '17:00',
+    );
+    expect((await repo.listWorkTimes()), isNotEmpty);
+
+    await repo.saveProgram(name: 'Hypertrophy 4-Day', coachUuid: coachUuid);
+    expect((await repo.listPrograms()), isNotEmpty);
+
+    await repo.saveExercise(name: 'Bench Press');
+    expect((await repo.listExercises()), isNotEmpty);
+
+    await repo.saveNutritionProgram(name: 'Lean Cut 2200kcal');
+    expect((await repo.listNutritionPrograms()), isNotEmpty);
+
+    await repo.saveMeal(name: 'Grilled Chicken & Rice', category: 'lunch');
+    expect((await repo.listMeals()), isNotEmpty);
+  });
 }
 
 class _TestBackupEngine extends EncryptedBackupEngine {

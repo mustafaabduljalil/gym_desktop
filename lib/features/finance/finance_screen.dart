@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
+import 'package:dumbbell_desktop/features/members/membership_modals.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,6 +15,9 @@ class FinanceScreen extends ConsumerStatefulWidget {
 }
 
 class _FinanceScreenState extends ConsumerState<FinanceScreen> {
+  final _searchCtrl = TextEditingController();
+  String _typeFilter = 'all';
+  int? _pmFilter;
   List<Map<String, Object?>> _transactions = [];
   StreamSubscription<Set<String>>? _sub;
 
@@ -29,45 +33,78 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   @override
   void dispose() {
     _sub?.cancel();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
-    final rows = await ref.read(gymRepositoryProvider).listTransactions();
+    final rows = await ref.read(gymRepositoryProvider).listTransactions(
+          query: _searchCtrl.text,
+          type: _typeFilter,
+          paymentMethod: _pmFilter,
+        );
     if (mounted) setState(() => _transactions = rows);
   }
 
   Future<void> _addExpenseDialog() async {
+    final cats = await ref.read(gymRepositoryProvider).listExpenseCategories();
+    if (!mounted) return;
     final amountCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
+    String? catUuid;
+    var paymentMethod = 1;
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('تسجيل مصروف جديد', style: TextStyle(fontWeight: FontWeight.w800)),
-        content: SizedBox(
-          width: 380,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ (ج.م)')),
-              const SizedBox(height: 10),
-              TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'البيان / الملاحظات')),
-            ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('تسجيل مصروف جديد', style: TextStyle(fontWeight: FontWeight.w800)),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (cats.isNotEmpty) ...[
+                  DropdownButtonFormField<String?>(
+                    initialValue: catUuid,
+                    decoration: const InputDecoration(labelText: 'فئة المصروف (اختياري)'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('بدون فئة')),
+                      ...cats.map((c) => DropdownMenuItem<String?>(
+                            value: c['sync_uuid'].toString(),
+                            child: Text((c['name_ar'] ?? '').toString()),
+                          )),
+                    ],
+                    onChanged: (v) => setLocal(() => catUuid = v),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ (ج.م)')),
+                const SizedBox(height: 10),
+                TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'البيان / الملاحظات')),
+                const SizedBox(height: 12),
+                PaymentMethodSelector(value: paymentMethod, onChanged: (v) => setLocal(() => paymentMethod = v)),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            FilledButton(
+              onPressed: () async {
+                final amt = double.tryParse(amountCtrl.text) ?? 0;
+                if (amt <= 0) return;
+                await ref.read(gymRepositoryProvider).recordExpense(
+                      amount: amt,
+                      notes: notesCtrl.text,
+                      paymentMethod: paymentMethod,
+                      expenseCategoryUuid: catUuid,
+                    );
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('حفظ المصروف'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          FilledButton(
-            onPressed: () async {
-              final amt = double.tryParse(amountCtrl.text) ?? 0;
-              if (amt <= 0) return;
-              await ref.read(gymRepositoryProvider).recordExpense(amount: amt, notes: notesCtrl.text);
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('حفظ المصروف'),
-          ),
-        ],
       ),
     );
   }
@@ -83,8 +120,51 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         children: [
           Row(
             children: [
-              const Text('دفتر الخزنة (Append-Only Double-Entry Ledger)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-              const Spacer(),
+              Expanded(
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (_) => _load(),
+                  decoration: const InputDecoration(hintText: 'بحث باسم العضو أو البيان...', prefixIcon: Icon(LucideIcons.search, size: 18)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 150,
+                child: DropdownButtonFormField<String>(
+                  initialValue: _typeFilter,
+                  decoration: const InputDecoration(labelText: 'النوع'),
+                  items: const [
+                    DropdownMenuItem(value: 'all', child: Text('الكل')),
+                    DropdownMenuItem(value: 'upfront', child: Text('اشتراك جديد')),
+                    DropdownMenuItem(value: 'installment', child: Text('تحصيل قسط')),
+                    DropdownMenuItem(value: 'expense', child: Text('مصروف')),
+                  ],
+                  onChanged: (v) {
+                    setState(() => _typeFilter = v ?? 'all');
+                    _load();
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 150,
+                child: DropdownButtonFormField<int?>(
+                  initialValue: _pmFilter,
+                  decoration: const InputDecoration(labelText: 'الدفع'),
+                  items: const [
+                    DropdownMenuItem<int?>(value: null, child: Text('الكل')),
+                    DropdownMenuItem<int?>(value: 1, child: Text('كاش')),
+                    DropdownMenuItem<int?>(value: 2, child: Text('إنستاباي')),
+                    DropdownMenuItem<int?>(value: 3, child: Text('محفظة')),
+                    DropdownMenuItem<int?>(value: 4, child: Text('تحويل بنكي')),
+                  ],
+                  onChanged: (v) {
+                    setState(() => _pmFilter = v);
+                    _load();
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
               FilledButton.icon(
                 onPressed: _addExpenseDialog,
                 icon: const Icon(LucideIcons.circleMinus, size: 16),

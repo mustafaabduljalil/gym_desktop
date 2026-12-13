@@ -25,12 +25,18 @@ class SyncApplier {
     'expense': 'expenses',
     'transaction': 'transactions',
     'lead': 'leads',
+    'worktime': 'work_times',
+    'attendance': 'attendances',
+    'vacation': 'vacations',
+    'cash_advance': 'cash_advances',
+    'penalty': 'penalties',
   };
 
   static const Set<String> _appendOnlyEntities = {
     'transaction',
     'check_in',
     'expense',
+    'penalty',
   };
 
   static const Map<String, Map<String, String>> _fkColumnRename = {

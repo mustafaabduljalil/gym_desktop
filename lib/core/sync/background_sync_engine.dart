@@ -97,6 +97,11 @@ class BackgroundSyncEngine {
     'expense',
     'transaction',
     'lead',
+    'worktime',
+    'attendance',
+    'vacation',
+    'cash_advance',
+    'penalty',
   ];
 
   /// One-time online activation via Super Admin Batch Key (works for 100+ gyms simultaneously).
@@ -577,6 +582,11 @@ class BackgroundSyncEngine {
       'expense': 'expenses',
       'transaction': 'transactions',
       'lead': 'leads',
+      'worktime': 'work_times',
+      'attendance': 'attendances',
+      'vacation': 'vacations',
+      'cash_advance': 'cash_advances',
+      'penalty': 'penalties',
     };
     return map[entity];
   }

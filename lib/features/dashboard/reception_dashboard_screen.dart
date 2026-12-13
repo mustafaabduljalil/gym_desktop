@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
-import 'package:dumbbell_desktop/core/printing/receipt_80mm_service.dart';
 import 'package:dumbbell_desktop/features/checkin/checkin_engine.dart';
+import 'package:dumbbell_desktop/features/members/membership_modals.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -67,86 +67,22 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
   }
 
   Future<void> _openQuickRegisterDialog() async {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final totalCtrl = TextEditingController(text: '1000');
-    final paidCtrl = TextEditingController(text: '1000');
-    final daysCtrl = TextEditingController(text: '30');
+    await showMemberOnboardingModal(context, ref);
+  }
 
-    final saved = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('تسجيل عضو + اشتراك سريع (أوفلاين)', style: TextStyle(fontWeight: FontWeight.w800)),
-        content: SizedBox(
-          width: 440,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'اسم العضو بالكامل')),
-              const SizedBox(height: 10),
-              TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'رقم الهاتف')),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(child: TextField(controller: totalCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'إجمالي الاشتراك'))),
-                  const SizedBox(width: 10),
-                  Expanded(child: TextField(controller: paidCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المدفوع الآن'))),
-                  const SizedBox(width: 10),
-                  Expanded(child: TextField(controller: daysCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المدة (يوم)'))),
-                ],
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          FilledButton(
-            onPressed: () async {
-              if (nameCtrl.text.trim().isEmpty) return;
-              final res = await ref.read(gymRepositoryProvider).quickRegisterMember(
-                    fullName: nameCtrl.text,
-                    phone: phoneCtrl.text,
-                    totalPrice: double.tryParse(totalCtrl.text) ?? 0,
-                    paidNow: double.tryParse(paidCtrl.text) ?? 0,
-                    durationDays: int.tryParse(daysCtrl.text) ?? 30,
-                  );
-              if (ctx.mounted) Navigator.pop(ctx, res);
-            },
-            child: const Text('حفظ وتسجيل الخزنة'),
-          ),
-        ],
-      ),
-    );
-
-    if (saved != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('تم تسجيل العضو بكود ${saved['client_code']} وحفظه محلياً ✅'),
-          action: SnackBarAction(
-            label: 'طباعة إيصال 80mm',
-            onPressed: () {
-              Receipt80mmService.printPaymentReceipt(
-                gymName: ref.read(gymNameProvider),
-                memberName: nameCtrl.text,
-                memberCode: saved['client_code'].toString(),
-                planName: '${daysCtrl.text} Days Plan',
-                totalPrice: double.tryParse(totalCtrl.text) ?? 0,
-                paidNow: double.tryParse(paidCtrl.text) ?? 0,
-                remaining: (saved['remaining'] as num).toDouble(),
-                endDate: saved['end_date'].toString(),
-                receiptRef: saved['membership_code'].toString(),
-              );
-            },
-          ),
-        ),
-      );
-    }
+  Future<void> _openAddMembershipDialog() async {
+    await showAddMembershipModal(context, ref);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final recent = (_metrics['recent_checkins'] as List).cast<Map<String, Object?>>();
+    final expiring = (_metrics['expiring_soon'] as List? ?? []).cast<Map<String, Object?>>();
+    final dueInst = (_metrics['due_installments'] as List? ?? []).cast<Map<String, Object?>>();
+    final todayIn = (_metrics['today_checkins'] as num?)?.toInt() ?? 0;
+    final capacity = ((_metrics['branch_capacity'] as num?)?.toInt() ?? 140).clamp(1, 100000);
+    final occPct = (todayIn / capacity).clamp(0.0, 1.0);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -156,7 +92,7 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
           // KPI Row
           Row(
             children: [
-              _kpiCard(context, 'دخول اليوم', '${_metrics['today_checkins']}', LucideIcons.scanLine, t.ink),
+              _kpiCard(context, 'دخول اليوم', '${_metrics['today_checkins']} / $capacity', LucideIcons.scanLine, t.ink),
               const SizedBox(width: 14),
               _kpiCard(context, 'الأعضاء النشطين', '${_metrics['active_members']}', LucideIcons.users, t.ink),
               const SizedBox(width: 14),
@@ -184,10 +120,16 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
                     const SizedBox(width: 10),
                     const Text('تسجيل الدخول الفوري (ماسح USB أو يدوي)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                     const Spacer(),
+                    OutlinedButton.icon(
+                      onPressed: _openAddMembershipDialog,
+                      icon: const Icon(LucideIcons.creditCard, size: 16),
+                      label: const Text('إضافة / تجديد اشتراك'),
+                    ),
+                    const SizedBox(width: 8),
                     FilledButton.icon(
                       onPressed: _openQuickRegisterDialog,
                       icon: const Icon(LucideIcons.userPlus, size: 16),
-                      label: const Text('تسجيل عضو سريع'),
+                      label: const Text('تسجيل عضو جديد'),
                     ),
                   ],
                 ),
@@ -266,6 +208,98 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
                   ),
               ],
             ),
+          ),
+          const SizedBox(height: 20),
+
+          // Floor Occupancy + Expiring Soon + Due Installments
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Text('نسبة الإشغال اليوم', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                          const Spacer(),
+                          Text('${(occPct * 100).toStringAsFixed(0)}%', style: TextStyle(fontWeight: FontWeight.w800, color: t.accent)),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(value: occPct, minHeight: 10, backgroundColor: t.paper, color: t.accent),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text('اشتراكات تنتهي خلال 7 أيام', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 8),
+                      if (expiring.isEmpty)
+                        Text('لا توجد اشتراكات قاربت على الانتهاء.', style: TextStyle(fontSize: 12, color: t.ink3))
+                      else
+                        ...expiring.take(6).map((e) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                children: [
+                                  Expanded(child: Text('${e['full_name']} (${e['plan_name'] ?? 'باقة'})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                                  Text((e['adjusted_end_date'] ?? '').toString(), style: TextStyle(fontSize: 12, color: t.caution, fontWeight: FontWeight.w700)),
+                                ],
+                              ),
+                            )),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('أقساط ومتبقي مستحق التحصيل', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 8),
+                      if (dueInst.isEmpty)
+                        Text('لا توجد أقساط مستحقة حالياً.', style: TextStyle(fontSize: 12, color: t.ink3))
+                      else
+                        ...dueInst.take(6).map((d) {
+                          final rem = (d['remaining_amount'] as num?)?.toDouble() ?? 0;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${d['full_name']} · ${rem.toStringAsFixed(0)} ج.م',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                Text((d['due_date'] ?? '—').toString(), style: TextStyle(fontSize: 11, color: t.ink3)),
+                                const SizedBox(width: 8),
+                                TextButton(
+                                  onPressed: () => showCollectBalanceModal(
+                                    context,
+                                    ref,
+                                    membershipUuid: d['membership_uuid'].toString(),
+                                    memberName: (d['full_name'] ?? '').toString(),
+                                    memberCode: (d['client_code'] ?? '').toString(),
+                                    remainingAmount: rem,
+                                  ),
+                                  child: const Text('تحصيل'),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
