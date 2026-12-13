@@ -157,6 +157,7 @@ class BackgroundSyncEngine {
         deviceToken: syncData['device_token'].toString(),
       );
       await db.setState('sync_scope', (syncData['sync_scope'] as String?) ?? 'tenant');
+      await db.setState('device_branch_uuid', (syncData['branch_uuid'] ?? '').toString());
       await db.setState('last_pulled_seq', (syncData['latest_seq'] ?? 0).toString());
       await db.setState('reverb_config', jsonEncode(syncData['reverb'] ?? {}));
 
@@ -190,7 +191,12 @@ class BackgroundSyncEngine {
       queryParameters: const {},
       headers: headers,
     );
-    final preSeq = ((statusRes.data?['data'] as Map?)?['latest_seq'] as num?)?.toInt() ?? 0;
+    final statusData = (statusRes.data?['data'] as Map?)?.cast<String, dynamic>();
+    final preSeq = (statusData?['latest_seq'] as num?)?.toInt() ?? 0;
+    final statusBranchUuid = (statusData?['branch_uuid'] ?? '').toString();
+    if (statusBranchUuid.isNotEmpty) {
+      await db.setState('device_branch_uuid', statusBranchUuid);
+    }
 
     for (final entityType in _snapshotOrder) {
       var afterId = 0;

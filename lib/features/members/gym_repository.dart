@@ -81,7 +81,7 @@ class GymRepository {
   }
 
   /// Blazing-fast < 5ms member search using SQLite FTS5 virtual table.
-  Future<List<Map<String, Object?>>> searchMembers(String query, {int limit = 60}) async {
+  Future<List<Map<String, Object?>>> searchMembers(String query, {int limit = 30, int offset = 0}) async {
     final q = query.trim();
     if (q.isEmpty) {
       return db.db.rawQuery('''
@@ -94,8 +94,8 @@ class GymRepository {
           (SELECT p.name FROM memberships m LEFT JOIN membership_plans p ON p.sync_uuid = m.membership_plan_uuid WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_plan_name
         FROM clients c
         ORDER BY c.id DESC
-        LIMIT ?
-      ''', [limit]);
+        LIMIT ? OFFSET ?
+      ''', [limit, offset]);
     }
 
     final sanitized = q.replaceAll('"', '').replaceAll("'", '');
@@ -111,14 +111,15 @@ class GymRepository {
         FROM clients c
         JOIN clients_fts f ON f.rowid = c.id
         WHERE clients_fts MATCH ?
-        LIMIT ?
-      ''', ['$sanitized*', limit]);
+        LIMIT ? OFFSET ?
+      ''', ['$sanitized*', limit, offset]);
     } catch (_) {
       return db.db.query(
         'clients',
         where: 'full_name LIKE ? OR code LIKE ? OR phone LIKE ?',
         whereArgs: ['%$q%', '%$q%', '%$q%'],
         limit: limit,
+        offset: offset,
       );
     }
   }
@@ -143,7 +144,8 @@ class GymRepository {
   }
 
   Future<List<Map<String, Object?>>> listTransactions({
-    int limit = 150,
+    int limit = 30,
+    int offset = 0,
     String query = '',
     String type = 'all',
     int? paymentMethod,
@@ -164,14 +166,14 @@ class GymRepository {
       args.addAll(['%$q%', '%$q%']);
     }
     final whereSql = where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}';
-    args.add(limit);
+    args.addAll([limit, offset]);
     return db.db.rawQuery('''
       SELECT t.*, c.full_name AS client_name
       FROM transactions t
       LEFT JOIN clients c ON c.sync_uuid = t.client_uuid
       $whereSql
       ORDER BY t.transaction_date DESC
-      LIMIT ?
+      LIMIT ? OFFSET ?
     ''', args);
   }
 
@@ -1131,7 +1133,8 @@ class GymRepository {
   Future<List<Map<String, Object?>>> listMemberships({
     String? status,
     String query = '',
-    int limit = 100,
+    int limit = 30,
+    int offset = 0,
   }) async {
     final whereParts = <String>[];
     final args = <Object?>[];
@@ -1145,7 +1148,7 @@ class GymRepository {
       args.addAll(['%$q%', '%$q%', '%$q%', '%$q%']);
     }
     final whereSql = whereParts.isEmpty ? '' : 'WHERE ${whereParts.join(' AND ')}';
-    args.add(limit);
+    args.addAll([limit, offset]);
     return db.db.rawQuery('''
       SELECT m.*, c.full_name AS client_name, c.phone AS client_phone, c.code AS client_code,
              p.name AS plan_name, p.can_freeze AS plan_can_freeze, p.max_freeze_days, p.max_freeze_count,
@@ -1156,7 +1159,7 @@ class GymRepository {
       LEFT JOIN users u ON u.sync_uuid = m.trainer_uuid
       $whereSql
       ORDER BY m.created_at DESC
-      LIMIT ?
+      LIMIT ? OFFSET ?
     ''', args);
   }
 
@@ -1458,6 +1461,75 @@ class GymRepository {
     }, notifyTables: {'membership_freezes', 'memberships'});
   }
 
+  Future<void> approveFreeze(String freezeUuid) async {
+    final rows = await db.db.query('membership_freezes', where: 'sync_uuid = ?', whereArgs: [freezeUuid], limit: 1);
+    if (rows.isEmpty) return;
+    final f = rows.first;
+    if ((f['is_approved'] as num?)?.toInt() == 1) return;
+
+    final memUuid = f['membership_uuid'].toString();
+    final memRows = await db.db.query('memberships', where: 'sync_uuid = ?', whereArgs: [memUuid], limit: 1);
+    if (memRows.isEmpty) return;
+    final mem = memRows.first;
+    final days = (f['days'] as num?)?.toInt() ?? 1;
+    final currentAdj = DateTime.tryParse((mem['adjusted_end_date'] ?? mem['end_date']).toString()) ?? DateTime.now();
+    final newAdj = currentAdj.add(Duration(days: days)).toIso8601String().substring(0, 10);
+
+    final nowIso = DateTime.now().toIso8601String();
+    final fVer = ((f['sync_version'] as num?)?.toInt() ?? 1) + 1;
+    final mVer = ((mem['sync_version'] as num?)?.toInt() ?? 1) + 1;
+    final mode = (await db.getState('desktop_mode')) ?? 'standalone';
+    final syncEnabled = mode == 'sync';
+    final origin = (await vault.readDeviceUuid()) ?? 'desktop-local';
+    final branchUuid = f['branch_uuid']?.toString();
+
+    await db.atomic<void>((txn) async {
+      await txn.update(
+        'membership_freezes',
+        {'is_approved': 1, 'sync_version': fVer, 'updated_at': nowIso},
+        where: 'sync_uuid = ?',
+        whereArgs: [freezeUuid],
+      );
+      await txn.update(
+        'memberships',
+        {'adjusted_end_date': newAdj, 'sync_version': mVer, 'updated_at': nowIso},
+        where: 'sync_uuid = ?',
+        whereArgs: [memUuid],
+      );
+      if (!syncEnabled) return;
+      await db.enqueueInTxn(txn,
+          entityType: 'membership_freeze',
+          entityUuid: freezeUuid,
+          priority: 60,
+          originNode: origin,
+          branchUuid: branchUuid,
+          changedFields: ['is_approved'],
+          payload: {
+            'sync_uuid': freezeUuid,
+            'sync_version': fVer,
+            'attributes': {'is_approved': true},
+            'foreign_uuids': {'branch_id': branchUuid, 'membership_id': memUuid},
+            'created_at': f['created_at'] ?? nowIso,
+            'updated_at': nowIso,
+          });
+      await db.enqueueInTxn(txn,
+          entityType: 'membership',
+          entityUuid: memUuid,
+          priority: 50,
+          originNode: origin,
+          branchUuid: branchUuid,
+          changedFields: ['adjusted_end_date'],
+          payload: {
+            'sync_uuid': memUuid,
+            'sync_version': mVer,
+            'attributes': {'adjusted_end_date': newAdj},
+            'foreign_uuids': {'branch_id': branchUuid, 'client_id': mem['client_uuid']},
+            'created_at': mem['created_at'] ?? nowIso,
+            'updated_at': nowIso,
+          });
+    }, notifyTables: {'membership_freezes', 'memberships'});
+  }
+
   Future<List<Map<String, Object?>>> listInvitations({String query = '', int limit = 100}) {
     final q = query.trim();
     if (q.isEmpty) {
@@ -1546,6 +1618,62 @@ class GymRepository {
     return invCode;
   }
 
+  Future<void> markInvitationUsed({
+    required String invitationUuid,
+    required String guestName,
+    String? guestNationalId,
+  }) async {
+    final rows = await db.db.query('invitations', where: 'sync_uuid = ?', whereArgs: [invitationUuid], limit: 1);
+    if (rows.isEmpty) return;
+    final inv = rows.first;
+    final nowIso = DateTime.now().toIso8601String();
+    final ver = ((inv['sync_version'] as num?)?.toInt() ?? 1) + 1;
+    final mode = (await db.getState('desktop_mode')) ?? 'standalone';
+    final syncEnabled = mode == 'sync';
+    final origin = (await vault.readDeviceUuid()) ?? 'desktop-local';
+    final branchUuid = inv['branch_uuid']?.toString();
+
+    await db.atomic<void>((txn) async {
+      await txn.update(
+        'invitations',
+        {
+          'status': 'used',
+          'used_by_name': guestName.trim(),
+          'used_by_national_id': guestNationalId?.trim().isNotEmpty == true ? guestNationalId!.trim() : null,
+          'used_at': nowIso,
+          'sync_version': ver,
+          'updated_at': nowIso,
+        },
+        where: 'sync_uuid = ?',
+        whereArgs: [invitationUuid],
+      );
+      if (!syncEnabled) return;
+      await db.enqueueInTxn(txn,
+          entityType: 'invitation',
+          entityUuid: invitationUuid,
+          priority: 65,
+          originNode: origin,
+          branchUuid: branchUuid,
+          changedFields: ['status', 'used_by_name', 'used_by_national_id', 'used_at'],
+          payload: {
+            'sync_uuid': invitationUuid,
+            'sync_version': ver,
+            'attributes': {
+              'status': 'used',
+              'used_by_name': guestName.trim(),
+              if (guestNationalId?.trim().isNotEmpty == true) 'used_by_national_id': guestNationalId!.trim(),
+              'used_at': nowIso,
+            },
+            'foreign_uuids': {
+              'branch_id': branchUuid,
+              'membership_id': inv['membership_uuid'],
+            },
+            'created_at': inv['created_at'] ?? nowIso,
+            'updated_at': nowIso,
+          });
+    }, notifyTables: {'invitations'});
+  }
+
   Future<List<Map<String, Object?>>> listLeads({String? status, String query = '', int limit = 100}) {
     final where = <String>[];
     final args = <Object?>[];
@@ -1631,7 +1759,7 @@ class GymRepository {
     }, notifyTables: {'leads'});
   }
 
-  Future<List<Map<String, Object?>>> listCheckIns({String query = '', String? dateIso, int limit = 150}) {
+  Future<List<Map<String, Object?>>> listCheckIns({String query = '', String? dateIso, int limit = 30, int offset = 0}) {
     final where = <String>[];
     final args = <Object?>[];
     if (dateIso != null && dateIso.isNotEmpty) {
@@ -1644,7 +1772,7 @@ class GymRepository {
       args.addAll(['%$q%', '%$q%', '%$q%']);
     }
     final whereSql = where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}';
-    args.add(limit);
+    args.addAll([limit, offset]);
     return db.db.rawQuery('''
       SELECT ci.*, c.full_name, c.code AS client_code, c.phone, m.code AS membership_code, m.adjusted_end_date
       FROM check_ins ci
@@ -1652,7 +1780,7 @@ class GymRepository {
       LEFT JOIN memberships m ON m.sync_uuid = ci.membership_uuid
       $whereSql
       ORDER BY ci.check_in_time DESC
-      LIMIT ?
+      LIMIT ? OFFSET ?
     ''', args);
   }
 
@@ -2707,6 +2835,19 @@ class GymRepository {
     return rows.isNotEmpty;
   }
 
+  Future<String?> _effectiveDeviceBranchUuid() async {
+    final stored = (await db.getState('device_branch_uuid'))?.trim() ?? '';
+    if (stored.isNotEmpty) return stored;
+    final scope = await db.getState('sync_scope');
+    if (scope == 'branch') {
+      final branches = await db.db.query('branches', columns: ['sync_uuid'], limit: 2);
+      if (branches.length == 1) {
+        return branches.first['sync_uuid']?.toString();
+      }
+    }
+    return null;
+  }
+
   Future<Map<String, Object?>?> restoreLoggedInUser() async {
     final uuid = await db.getState('logged_in_user_uuid');
     if (uuid == null || uuid.isEmpty) return null;
@@ -2716,7 +2857,17 @@ class GymRepository {
       whereArgs: [uuid],
       limit: 1,
     );
-    return rows.isNotEmpty ? rows.first : null;
+    if (rows.isEmpty) return null;
+    final user = rows.first;
+    final deviceBranchUuid = await _effectiveDeviceBranchUuid();
+    if (deviceBranchUuid != null && deviceBranchUuid.isNotEmpty) {
+      final userBranch = (user['branch_uuid'] ?? '').toString();
+      if (userBranch != deviceBranchUuid) {
+        await db.setState('logged_in_user_uuid', '');
+        return null;
+      }
+    }
+    return user;
   }
 
   Future<Map<String, Object?>> authenticateStaff({
@@ -2739,6 +2890,22 @@ class GymRepository {
     final user = rows.first;
     if ((user['is_active'] as num?)?.toInt() == 0) {
       throw Exception('هذا الحساب موقوف حالياً.');
+    }
+
+    final deviceBranchUuid = await _effectiveDeviceBranchUuid();
+    if (deviceBranchUuid != null && deviceBranchUuid.isNotEmpty) {
+      final userBranchUuid = (user['branch_uuid'] ?? '').toString();
+      if (userBranchUuid != deviceBranchUuid) {
+        await logActivity(
+          userUuid: user['sync_uuid']?.toString(),
+          userName: user['name']?.toString(),
+          action: 'login_failed',
+          entityType: 'user',
+          entityUuid: user['sync_uuid']?.toString(),
+          description: 'رفض دخول ${user['email'] ?? user['name']} — الحساب غير مضاف على هذا الفرع',
+        );
+        throw Exception('غير مصرح لهذا الحساب بالدخول على هذا الفرع.');
+      }
     }
 
     final storedHash = (user['password'] ?? '').toString();
@@ -2847,7 +3014,8 @@ class GymRepository {
   Future<List<Map<String, Object?>>> listActivityLogs({
     String query = '',
     String action = 'all',
-    int limit = 200,
+    int limit = 30,
+    int offset = 0,
   }) {
     final where = <String>[];
     final args = <Object?>[];
@@ -2867,6 +3035,7 @@ class GymRepository {
       whereArgs: args,
       orderBy: 'created_at DESC',
       limit: limit,
+      offset: offset,
     );
   }
 

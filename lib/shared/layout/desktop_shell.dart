@@ -37,6 +37,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final mode = ref.watch(desktopModeProvider);
     final syncEngine = ref.watch(syncEngineProvider);
     final currentUser = ref.watch(currentUserProvider);
+    final deviceBranchUuid = ref.watch(deviceBranchUuidProvider);
+    final isBranchScoped = (deviceBranchUuid != null && deviceBranchUuid.isNotEmpty) ||
+        (currentUser?['branch_uuid']?.toString().isNotEmpty == true);
 
     final rawRoles = (currentUser?['role_names'] ?? '').toString().toLowerCase();
     final isAdminOrManager = rawRoles.contains('admin') ||
@@ -47,6 +50,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final isReception = rawRoles.contains('reception');
 
     bool canAccess(String key) {
+      if (key == 'branches' && isBranchScoped) return false;
       if (isAdminOrManager) return true;
       if (key == 'dashboard' || key == 'members' || key == 'worktimes' || key == 'staff_att') return true;
       if (isReception) {

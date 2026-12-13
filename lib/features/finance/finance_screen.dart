@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/features/members/membership_modals.dart';
+import 'package:dumbbell_desktop/shared/widgets/pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -18,6 +19,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   final _searchCtrl = TextEditingController();
   String _typeFilter = 'all';
   int? _pmFilter;
+  int _page = 1;
+  static const _pageSize = 30;
   List<Map<String, Object?>> _transactions = [];
   StreamSubscription<Set<String>>? _sub;
 
@@ -37,11 +40,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool resetPage = false}) async {
+    if (resetPage) _page = 1;
     final rows = await ref.read(gymRepositoryProvider).listTransactions(
           query: _searchCtrl.text,
           type: _typeFilter,
           paymentMethod: _pmFilter,
+          limit: _pageSize,
+          offset: (_page - 1) * _pageSize,
         );
     if (mounted) setState(() => _transactions = rows);
   }
@@ -123,7 +129,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               Expanded(
                 child: TextField(
                   controller: _searchCtrl,
-                  onChanged: (_) => _load(),
+                  onChanged: (_) => _load(resetPage: true),
                   decoration: const InputDecoration(hintText: 'بحث باسم العضو أو البيان...', prefixIcon: Icon(LucideIcons.search, size: 18)),
                 ),
               ),
@@ -141,7 +147,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                   ],
                   onChanged: (v) {
                     setState(() => _typeFilter = v ?? 'all');
-                    _load();
+                    _load(resetPage: true);
                   },
                 ),
               ),
@@ -160,7 +166,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                   ],
                   onChanged: (v) {
                     setState(() => _pmFilter = v);
-                    _load();
+                    _load(resetPage: true);
                   },
                 ),
               ),
@@ -207,6 +213,15 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                       ),
                     ),
             ),
+          ),
+          PaginationBar(
+            page: _page,
+            pageSize: _pageSize,
+            itemCount: _transactions.length,
+            onPageChanged: (p) {
+              setState(() => _page = p);
+              _load();
+            },
           ),
         ],
       ),

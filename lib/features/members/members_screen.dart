@@ -3,6 +3,7 @@ import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/features/members/member_profile_modal.dart';
 import 'package:dumbbell_desktop/features/members/membership_modals.dart';
+import 'package:dumbbell_desktop/shared/widgets/pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -17,6 +18,8 @@ class MembersScreen extends ConsumerStatefulWidget {
 
 class _MembersScreenState extends ConsumerState<MembersScreen> {
   final _searchCtrl = TextEditingController();
+  int _page = 1;
+  static const _pageSize = 30;
   List<Map<String, Object?>> _members = [];
   StreamSubscription<Set<String>>? _sub;
 
@@ -38,8 +41,13 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     super.dispose();
   }
 
-  Future<void> _search(String q) async {
-    final rows = await ref.read(gymRepositoryProvider).searchMembers(q);
+  Future<void> _search(String q, {bool resetPage = true}) async {
+    if (resetPage) _page = 1;
+    final rows = await ref.read(gymRepositoryProvider).searchMembers(
+          q,
+          limit: _pageSize,
+          offset: (_page - 1) * _pageSize,
+        );
     if (mounted) setState(() => _members = rows);
   }
 
@@ -144,6 +152,15 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                       ),
                     ),
             ),
+          ),
+          PaginationBar(
+            page: _page,
+            pageSize: _pageSize,
+            itemCount: _members.length,
+            onPageChanged: (p) {
+              setState(() => _page = p);
+              _search(_searchCtrl.text, resetPage: false);
+            },
           ),
         ],
       ),

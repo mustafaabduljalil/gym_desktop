@@ -59,3 +59,4 @@ final gymNameProvider = StateProvider<String>((_) => 'Dumbbell Gym');
 final desktopModeProvider = StateProvider<String>((_) => 'sync');
 final isActivatedProvider = StateProvider<bool>((_) => false);
 final currentUserProvider = StateProvider<Map<String, Object?>?>((_) => null);
+final deviceBranchUuidProvider = StateProvider<String?>((_) => null);

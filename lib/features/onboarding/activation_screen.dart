@@ -64,10 +64,13 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
       final gymName = (result['gym_name'] as String?) ?? 'Dumbbell Gym';
       final syncData = (result['sync'] as Map?)?.cast<String, dynamic>();
       final brandColor = ((syncData?['tenant'] as Map?)?['brand_color'] as String?) ?? '#FFD400';
+      final branchUuid = syncData?['branch_uuid']?.toString();
 
       ref.read(desktopModeProvider.notifier).state = mode;
       ref.read(gymNameProvider.notifier).state = gymName;
       ref.read(brandHexProvider.notifier).state = brandColor;
+      ref.read(deviceBranchUuidProvider.notifier).state =
+          (branchUuid != null && branchUuid.isNotEmpty) ? branchUuid : null;
       ref.read(isActivatedProvider.notifier).state = true;
     } catch (e) {
       if (mounted) {

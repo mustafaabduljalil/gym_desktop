@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
+import 'package:dumbbell_desktop/shared/widgets/pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -16,6 +17,8 @@ class AttendanceLogScreen extends ConsumerStatefulWidget {
 class _AttendanceLogScreenState extends ConsumerState<AttendanceLogScreen> {
   final _searchCtrl = TextEditingController();
   String? _dateIso;
+  int _page = 1;
+  static const _pageSize = 30;
   List<Map<String, Object?>> _rows = [];
   StreamSubscription<Set<String>>? _sub;
 
@@ -35,10 +38,13 @@ class _AttendanceLogScreenState extends ConsumerState<AttendanceLogScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool resetPage = false}) async {
+    if (resetPage) _page = 1;
     final rows = await ref.read(gymRepositoryProvider).listCheckIns(
           query: _searchCtrl.text,
           dateIso: _dateIso,
+          limit: _pageSize,
+          offset: (_page - 1) * _pageSize,
         );
     if (mounted) setState(() => _rows = rows);
   }
@@ -56,7 +62,7 @@ class _AttendanceLogScreenState extends ConsumerState<AttendanceLogScreen> {
               Expanded(
                 child: TextField(
                   controller: _searchCtrl,
-                  onChanged: (_) => _load(),
+                  onChanged: (_) => _load(resetPage: true),
                   decoration: const InputDecoration(
                     hintText: 'بحث باسم العضو أو الكود أو الهاتف...',
                     prefixIcon: Icon(LucideIcons.search, size: 18),
@@ -119,6 +125,15 @@ class _AttendanceLogScreenState extends ConsumerState<AttendanceLogScreen> {
                       ),
                     ),
             ),
+          ),
+          PaginationBar(
+            page: _page,
+            pageSize: _pageSize,
+            itemCount: _rows.length,
+            onPageChanged: (p) {
+              setState(() => _page = p);
+              _load();
+            },
           ),
         ],
       ),

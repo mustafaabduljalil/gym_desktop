@@ -444,6 +444,26 @@ void main() {
     expect(logs.any((l) => l['action'] == 'login'), isTrue);
     expect(logs.any((l) => l['action'] == 'login_failed'), isTrue);
     expect(logs.any((l) => l['action'] == 'logout'), isTrue);
+
+    // Branch isolation: admin from Branch 45 MUST NOT be able to login on Branch Khalil
+    await db.setState('device_branch_uuid', 'br-khalil');
+    await repo.saveTeamUser(
+      name: 'Admin 45',
+      email: 'a@45.com',
+      roleName: 'admin',
+      branchUuid: 'br-45',
+    );
+    await db.db.update(
+      'users',
+      {'password': authed['password']},
+      where: 'email = ?',
+      whereArgs: ['a@45.com'],
+    );
+    await expectLater(
+      repo.authenticateStaff(identifier: 'a@45.com', password: 'Secret123!'),
+      throwsException,
+    );
+    await db.setState('device_branch_uuid', '');
   });
 }
 

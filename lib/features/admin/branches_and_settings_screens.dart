@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:flutter/material.dart';
@@ -154,7 +155,7 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
   }
 }
 
-/// Gym Settings Screen (matching /dashboard/settings)
+/// Gym Settings Screen (matching Web /dashboard/settings — visual inputs, zero raw JSON)
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -162,10 +163,35 @@ class SettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
+class _WorkingHourRow {
+  _WorkingHourRow(String day, String hours)
+      : dayCtrl = TextEditingController(text: day),
+        hoursCtrl = TextEditingController(text: hours);
+  final TextEditingController dayCtrl;
+  final TextEditingController hoursCtrl;
+  void dispose() {
+    dayCtrl.dispose();
+    hoursCtrl.dispose();
+  }
+}
+
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  static const _brandPresets = [
+    ('#FFD400', 'أصفر Dumbbell'),
+    ('#3B82F6', 'أزرق'),
+    ('#10B981', 'أخضر'),
+    ('#F43F5E', 'أحمر'),
+    ('#8B5CF6', 'بنفسجي'),
+    ('#F97316', 'برتقالي'),
+  ];
+
   final _brandCtrl = TextEditingController(text: '#FFD400');
-  final _contactCtrl = TextEditingController();
-  final _hoursCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _whatsappCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _addressCtrl = TextEditingController();
+  final List<_WorkingHourRow> _hoursRows = [];
+
   String _floorStyle = 'dial';
   bool _loading = true;
   bool _saving = false;
@@ -179,37 +205,88 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   void dispose() {
     _brandCtrl.dispose();
-    _contactCtrl.dispose();
-    _hoursCtrl.dispose();
+    _phoneCtrl.dispose();
+    _whatsappCtrl.dispose();
+    _emailCtrl.dispose();
+    _addressCtrl.dispose();
+    for (final r in _hoursRows) {
+      r.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _load() async {
     final s = await ref.read(gymRepositoryProvider).getSettings();
-    if (mounted) {
-      if (s != null) {
-        _brandCtrl.text = (s['brand_color'] ?? '#FFD400').toString();
-        _floorStyle = (s['floor_display_style'] ?? 'dial').toString();
-        _contactCtrl.text = (s['contact_info'] ?? '').toString();
-        _hoursCtrl.text = (s['working_hours'] ?? '').toString();
+    if (!mounted) return;
+    if (s != null) {
+      _brandCtrl.text = (s['brand_color'] ?? '#FFD400').toString();
+      _floorStyle = (s['floor_display_style'] ?? 'dial').toString();
+
+      final rawContact = (s['contact_info'] ?? '').toString().trim();
+      if (rawContact.isNotEmpty) {
+        try {
+          final map = jsonDecode(rawContact);
+          if (map is Map) {
+            _phoneCtrl.text = (map['phone'] ?? '').toString();
+            _whatsappCtrl.text = (map['whatsapp'] ?? '').toString();
+            _emailCtrl.text = (map['email'] ?? '').toString();
+            _addressCtrl.text = (map['address'] ?? '').toString();
+          }
+        } catch (_) {
+          _phoneCtrl.text = rawContact;
+        }
       }
-      setState(() => _loading = false);
+
+      final rawHours = (s['working_hours'] ?? '').toString().trim();
+      if (rawHours.isNotEmpty) {
+        try {
+          final list = jsonDecode(rawHours);
+          if (list is List) {
+            for (final item in list) {
+              if (item is Map) {
+                _hoursRows.add(_WorkingHourRow(
+                  (item['day'] ?? '').toString(),
+                  (item['hours'] ?? '').toString(),
+                ));
+              }
+            }
+          }
+        } catch (_) {}
+      }
     }
+    if (_hoursRows.isEmpty) {
+      _hoursRows.add(_WorkingHourRow('السبت - الخميس', '06:00 AM - 11:00 PM'));
+    }
+    setState(() => _loading = false);
   }
 
   Future<void> _save() async {
     setState(() => _saving = true);
+    final contactJson = jsonEncode({
+      'phone': _phoneCtrl.text.trim(),
+      'whatsapp': _whatsappCtrl.text.trim(),
+      'email': _emailCtrl.text.trim(),
+      'address': _addressCtrl.text.trim(),
+    });
+    final hoursJson = jsonEncode(
+      _hoursRows
+          .where((r) => r.dayCtrl.text.trim().isNotEmpty || r.hoursCtrl.text.trim().isNotEmpty)
+          .map((r) => {'day': r.dayCtrl.text.trim(), 'hours': r.hoursCtrl.text.trim()})
+          .toList(),
+    );
+
+    final brand = _brandCtrl.text.trim().isEmpty ? '#FFD400' : _brandCtrl.text.trim();
     await ref.read(gymRepositoryProvider).saveSettings(
-          brandColor: _brandCtrl.text.isEmpty ? '#FFD400' : _brandCtrl.text,
+          brandColor: brand,
           floorDisplayStyle: _floorStyle,
-          contactInfo: _contactCtrl.text,
-          workingHours: _hoursCtrl.text,
+          contactInfo: contactJson,
+          workingHours: hoursJson,
         );
-    ref.read(brandHexProvider.notifier).state = _brandCtrl.text.trim();
+    ref.read(brandHexProvider.notifier).state = brand;
     if (mounted) {
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم حفظ الإعدادات بنجاح ✅')),
+        const SnackBar(content: Text('تم حفظ الإعدادات ومزامنتها بنجاح ✅')),
       );
     }
   }
@@ -221,41 +298,169 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 640),
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('إعدادات الجيم والنظام', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 16),
-            TextField(controller: _brandCtrl, decoration: const InputDecoration(labelText: 'لون الهوية (Brand Color Hex)')),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: (_floorStyle == 'dial' || _floorStyle == 'bar') ? _floorStyle : 'dial',
-              decoration: const InputDecoration(labelText: 'نمط عرض الإشغال (Floor Display Style)'),
-              items: const [
-                DropdownMenuItem(value: 'dial', child: Text('عداد دائري (Dial)')),
-                DropdownMenuItem(value: 'bar', child: Text('شريط تقدم (Bar)')),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 1. Appearance Panel
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(22), border: Border.all(color: t.rule)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('المظهر والهوية', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 14),
+                Text('لون الهوية الأساسي', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.ink2)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ..._brandPresets.map((preset) {
+                      final (hex, label) = preset;
+                      final c = DumbbellTheme.parseBrandHex(hex);
+                      final selected = _brandCtrl.text.trim().toUpperCase() == hex;
+                      return ChoiceChip(
+                        selected: selected,
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(width: 14, height: 14, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+                            const SizedBox(width: 6),
+                            Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                        selectedColor: c.withValues(alpha: 0.22),
+                        onSelected: (_) => setState(() => _brandCtrl.text = hex),
+                      );
+                    }),
+                    SizedBox(
+                      width: 140,
+                      child: TextField(
+                        controller: _brandCtrl,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(labelText: 'Hex مخصص'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Text('نمط عرض الإشغال في الداشبورد', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.ink2)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final opt in const [
+                      ('dial', 'عداد دائري (Dial)', LucideIcons.gauge),
+                      ('fuel', 'مقياس الطاقة (Fuel)', LucideIcons.flame),
+                      ('bar', 'شريط تقدم (Bar)', LucideIcons.barChart2),
+                    ])
+                      ChoiceChip(
+                        selected: _floorStyle == opt.$1,
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(opt.$3, size: 15, color: _floorStyle == opt.$1 ? t.accentInk : t.ink2),
+                            const SizedBox(width: 6),
+                            Text(opt.$2, style: TextStyle(fontWeight: FontWeight.w700, color: _floorStyle == opt.$1 ? t.accentInk : t.ink)),
+                          ],
+                        ),
+                        selectedColor: t.accent,
+                        onSelected: (_) => setState(() => _floorStyle = opt.$1),
+                      ),
+                  ],
+                ),
               ],
-              onChanged: (v) => setState(() => _floorStyle = v ?? 'dial'),
             ),
-            const SizedBox(height: 12),
-            TextField(controller: _contactCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'بيانات التواصل')),
-            const SizedBox(height: 12),
-            TextField(controller: _hoursCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'ساعات العمل')),
-            const SizedBox(height: 20),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: FilledButton.icon(
-                onPressed: _saving ? null : _save,
-                icon: const Icon(LucideIcons.save, size: 16),
-                label: Text(_saving ? 'جاري الحفظ...' : 'حفظ الإعدادات'),
-              ),
+          ),
+          const SizedBox(height: 16),
+
+          // 2. Contact Info Panel
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(22), border: Border.all(color: t.rule)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('بيانات التواصل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: _phoneCtrl, decoration: const InputDecoration(labelText: 'رقم الهاتف', prefixIcon: Icon(LucideIcons.phone, size: 16)))),
+                    const SizedBox(width: 12),
+                    Expanded(child: TextField(controller: _whatsappCtrl, decoration: const InputDecoration(labelText: 'واتساب', prefixIcon: Icon(LucideIcons.messageCircle, size: 16)))),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: _emailCtrl, decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(LucideIcons.mail, size: 16)))),
+                    const SizedBox(width: 12),
+                    Expanded(child: TextField(controller: _addressCtrl, decoration: const InputDecoration(labelText: 'العنوان', prefixIcon: Icon(LucideIcons.mapPin, size: 16)))),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 16),
+
+          // 3. Working Hours Panel
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(22), border: Border.all(color: t.rule)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Text('ساعات العمل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    const Spacer(),
+                    OutlinedButton.icon(
+                      onPressed: () => setState(() => _hoursRows.add(_WorkingHourRow('', ''))),
+                      icon: const Icon(LucideIcons.plus, size: 15),
+                      label: const Text('إضافة فترة'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ...List.generate(_hoursRows.length, (i) {
+                  final r = _hoursRows[i];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        Expanded(child: TextField(controller: r.dayCtrl, decoration: const InputDecoration(labelText: 'الأيام (مثال: السبت - الخميس)'))),
+                        const SizedBox(width: 10),
+                        Expanded(child: TextField(controller: r.hoursCtrl, decoration: const InputDecoration(labelText: 'المواعيد (مثال: 6:00 AM - 11:00 PM)'))),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: Icon(LucideIcons.trash2, size: 16, color: t.danger),
+                          onPressed: _hoursRows.length > 1
+                              ? () => setState(() {
+                                    r.dispose();
+                                    _hoursRows.removeAt(i);
+                                  })
+                              : null,
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FilledButton.icon(
+                    onPressed: _saving ? null : _save,
+                    icon: const Icon(LucideIcons.save, size: 16),
+                    label: Text(_saving ? 'جاري الحفظ...' : 'حفظ جميع الإعدادات'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

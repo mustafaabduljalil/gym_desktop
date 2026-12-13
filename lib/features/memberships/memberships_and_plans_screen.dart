@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/features/members/membership_modals.dart';
+import 'package:dumbbell_desktop/shared/widgets/pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -17,6 +18,8 @@ class MembershipsScreen extends ConsumerStatefulWidget {
 class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
   final _searchCtrl = TextEditingController();
   String _statusFilter = 'all';
+  int _page = 1;
+  static const _pageSize = 30;
   List<Map<String, Object?>> _rows = [];
   StreamSubscription<Set<String>>? _sub;
 
@@ -38,10 +41,13 @@ class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool resetPage = false}) async {
+    if (resetPage) _page = 1;
     final rows = await ref.read(gymRepositoryProvider).listMemberships(
           status: _statusFilter,
           query: _searchCtrl.text,
+          limit: _pageSize,
+          offset: (_page - 1) * _pageSize,
         );
     if (mounted) setState(() => _rows = rows);
   }
@@ -275,7 +281,7 @@ class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
               Expanded(
                 child: TextField(
                   controller: _searchCtrl,
-                  onChanged: (_) => _load(),
+                  onChanged: (_) => _load(resetPage: true),
                   decoration: const InputDecoration(
                     hintText: 'بحث باسم العضو أو الهاتف أو كود الاشتراك...',
                     prefixIcon: Icon(LucideIcons.search, size: 18),
@@ -296,7 +302,7 @@ class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
                   ],
                   onChanged: (v) {
                     setState(() => _statusFilter = v ?? 'all');
-                    _load();
+                    _load(resetPage: true);
                   },
                 ),
               ),
@@ -382,6 +388,15 @@ class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
                       ),
                     ),
             ),
+          ),
+          PaginationBar(
+            page: _page,
+            pageSize: _pageSize,
+            itemCount: _rows.length,
+            onPageChanged: (p) {
+              setState(() => _page = p);
+              _load();
+            },
           ),
         ],
       ),
@@ -762,6 +777,7 @@ class _FreezesScreenState extends ConsumerState<FreezesScreen> {
                           DataColumn(label: Text('الأيام')),
                           DataColumn(label: Text('الحالة')),
                           DataColumn(label: Text('ملاحظات')),
+                          DataColumn(label: Text('إجراء')),
                         ],
                         rows: _freezes.map((f) {
                           final approved = (f['is_approved'] as num?)?.toInt() == 1;
@@ -773,6 +789,12 @@ class _FreezesScreenState extends ConsumerState<FreezesScreen> {
                             DataCell(Text('${f['days']} يوم')),
                             DataCell(Text(approved ? 'معتمد' : 'قيد المراجعة', style: TextStyle(color: approved ? t.success : t.caution, fontWeight: FontWeight.w700))),
                             DataCell(Text((f['notes'] ?? '—').toString())),
+                            DataCell(approved
+                                ? const Text('—')
+                                : TextButton(
+                                    onPressed: () => ref.read(gymRepositoryProvider).approveFreeze(f['sync_uuid'].toString()),
+                                    child: const Text('اعتماد'),
+                                  )),
                           ]);
                         }).toList(),
                       ),

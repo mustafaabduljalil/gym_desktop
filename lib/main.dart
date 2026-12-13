@@ -71,10 +71,13 @@ class _DumbbellDesktopAppState extends ConsumerState<DumbbellDesktopApp> {
       final savedMode = (await db.getState('desktop_mode')) ?? 'sync';
       final savedGym = (await db.getState('gym_name')) ?? 'Dumbbell Gym';
       final savedBrand = (await db.getState('brand_color')) ?? '#FFD400';
+      final savedBranchUuid = await db.getState('device_branch_uuid');
 
       ref.read(desktopModeProvider.notifier).state = savedMode;
       ref.read(gymNameProvider.notifier).state = savedGym;
       ref.read(brandHexProvider.notifier).state = savedBrand;
+      ref.read(deviceBranchUuidProvider.notifier).state =
+          (savedBranchUuid != null && savedBranchUuid.isNotEmpty) ? savedBranchUuid : null;
 
       var isActivated = false;
       if (savedLicense != null && savedLicense.isNotEmpty) {

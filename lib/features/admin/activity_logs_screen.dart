@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
+import 'package:dumbbell_desktop/shared/widgets/pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -16,6 +17,8 @@ class ActivityLogsScreen extends ConsumerStatefulWidget {
 class _ActivityLogsScreenState extends ConsumerState<ActivityLogsScreen> {
   final _searchCtrl = TextEditingController();
   String _action = 'all';
+  int _page = 1;
+  static const _pageSize = 30;
   List<Map<String, Object?>> _logs = [];
   StreamSubscription<Set<String>>? _sub;
 
@@ -35,10 +38,13 @@ class _ActivityLogsScreenState extends ConsumerState<ActivityLogsScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool resetPage = false}) async {
+    if (resetPage) _page = 1;
     final rows = await ref.read(gymRepositoryProvider).listActivityLogs(
           query: _searchCtrl.text,
           action: _action,
+          limit: _pageSize,
+          offset: (_page - 1) * _pageSize,
         );
     if (mounted) setState(() => _logs = rows);
   }
@@ -56,7 +62,7 @@ class _ActivityLogsScreenState extends ConsumerState<ActivityLogsScreen> {
               Expanded(
                 child: TextField(
                   controller: _searchCtrl,
-                  onChanged: (_) => _load(),
+                  onChanged: (_) => _load(resetPage: true),
                   decoration: const InputDecoration(
                     hintText: 'بحث باسم الموظف أو تفاصيل العملية...',
                     prefixIcon: Icon(LucideIcons.search, size: 18),
@@ -81,7 +87,7 @@ class _ActivityLogsScreenState extends ConsumerState<ActivityLogsScreen> {
                   ],
                   onChanged: (v) {
                     setState(() => _action = v ?? 'all');
-                    _load();
+                    _load(resetPage: true);
                   },
                 ),
               ),
@@ -120,6 +126,15 @@ class _ActivityLogsScreenState extends ConsumerState<ActivityLogsScreen> {
                       ),
                     ),
             ),
+          ),
+          PaginationBar(
+            page: _page,
+            pageSize: _pageSize,
+            itemCount: _logs.length,
+            onPageChanged: (p) {
+              setState(() => _page = p);
+              _load();
+            },
           ),
         ],
       ),

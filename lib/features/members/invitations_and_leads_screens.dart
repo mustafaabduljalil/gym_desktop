@@ -110,6 +110,43 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
     );
   }
 
+  Future<void> _useInvitationDialog(Map<String, Object?> inv) async {
+    final guestCtrl = TextEditingController();
+    final nidCtrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('تسجيل استخدام الدعوة (${inv['code']})', style: const TextStyle(fontWeight: FontWeight.w800)),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: guestCtrl, decoration: const InputDecoration(labelText: 'اسم الضيف *')),
+              const SizedBox(height: 10),
+              TextField(controller: nidCtrl, decoration: const InputDecoration(labelText: 'الرقم القومي (اختياري)')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () async {
+              if (guestCtrl.text.trim().isEmpty) return;
+              await ref.read(gymRepositoryProvider).markInvitationUsed(
+                    invitationUuid: inv['sync_uuid'].toString(),
+                    guestName: guestCtrl.text,
+                    guestNationalId: nidCtrl.text,
+                  );
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('تأكيد الاستخدام'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -148,6 +185,7 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
                           DataColumn(label: Text('الاشتراك')),
                           DataColumn(label: Text('الضيف')),
                           DataColumn(label: Text('الحالة')),
+                          DataColumn(label: Text('إجراء')),
                         ],
                         rows: _rows.map((r) {
                           final status = (r['status'] ?? 'pending').toString();
@@ -157,6 +195,9 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
                             DataCell(Text((r['membership_code'] ?? '—').toString())),
                             DataCell(Text((r['used_by_name'] ?? '—').toString())),
                             DataCell(Text(status == 'used' ? 'مستخدمة' : 'متاحة', style: TextStyle(color: status == 'used' ? t.ink3 : t.success, fontWeight: FontWeight.w700))),
+                            DataCell(status == 'used'
+                                ? const Text('—')
+                                : TextButton(onPressed: () => _useInvitationDialog(r), child: const Text('تسجيل استخدام'))),
                           ]);
                         }).toList(),
                       ),
