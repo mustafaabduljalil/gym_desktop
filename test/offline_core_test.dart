@@ -359,6 +359,62 @@ void main() {
 
     await repo.saveMeal(name: 'Grilled Chicken & Rice', category: 'lunch');
     expect((await repo.listMeals()), isNotEmpty);
+
+    // Verify SyncApplier maps foreign_uuids -> user_uuid/branch_uuid for HR entities
+    final applier = SyncApplier(db);
+    final applied = await applier.applySnapshotBatch([
+      {
+        'entity_type': 'worktime',
+        'entity_uuid': 'wt-snap-1',
+        'payload': {
+          'sync_uuid': 'wt-snap-1',
+          'sync_version': 1,
+          'attributes': {'day_of_week': 'monday', 'start_time': '12:00:00', 'end_time': '00:00:00', 'is_active': 1},
+          'foreign_uuids': {'user_id': coachUuid, 'branch_id': null},
+        },
+      },
+      {
+        'entity_type': 'attendance',
+        'entity_uuid': 'att-snap-1',
+        'payload': {
+          'sync_uuid': 'att-snap-1',
+          'sync_version': 1,
+          'attributes': {'check_in': '2026-12-13T09:00:00', 'status': 'present'},
+          'foreign_uuids': {'user_id': coachUuid},
+        },
+      },
+      {
+        'entity_type': 'vacation',
+        'entity_uuid': 'vac-snap-1',
+        'payload': {
+          'sync_uuid': 'vac-snap-1',
+          'sync_version': 1,
+          'attributes': {'from_date': '2026-12-20', 'to_date': '2026-12-21', 'type': 'annual', 'status': 'approved'},
+          'foreign_uuids': {'user_id': coachUuid},
+        },
+      },
+      {
+        'entity_type': 'cash_advance',
+        'entity_uuid': 'ca-snap-1',
+        'payload': {
+          'sync_uuid': 'ca-snap-1',
+          'sync_version': 1,
+          'attributes': {'amount': 500, 'remaining_amount': 500, 'status': 'approved'},
+          'foreign_uuids': {'user_id': coachUuid},
+        },
+      },
+      {
+        'entity_type': 'penalty',
+        'entity_uuid': 'pen-snap-1',
+        'payload': {
+          'sync_uuid': 'pen-snap-1',
+          'sync_version': 1,
+          'attributes': {'amount': 100, 'date': '2026-12-13'},
+          'foreign_uuids': {'user_id': coachUuid},
+        },
+      },
+    ]);
+    expect(applied, 5);
   });
 }
 

@@ -80,6 +80,31 @@ class SyncApplier {
       'installment_id': 'installment_uuid',
     },
     'lead': {'branch_id': 'branch_uuid'},
+    'worktime': {
+      'branch_id': 'branch_uuid',
+      'user_id': 'user_uuid',
+    },
+    'attendance': {
+      'branch_id': 'branch_uuid',
+      'user_id': 'user_uuid',
+    },
+    'vacation': {
+      'branch_id': 'branch_uuid',
+      'user_id': 'user_uuid',
+      'approved_by': 'approved_by_uuid',
+      'rejected_by': 'rejected_by_uuid',
+    },
+    'cash_advance': {
+      'branch_id': 'branch_uuid',
+      'user_id': 'user_uuid',
+      'approved_by': 'approved_by_uuid',
+      'rejected_by': 'rejected_by_uuid',
+    },
+    'penalty': {
+      'branch_id': 'branch_uuid',
+      'user_id': 'user_uuid',
+      'created_by_id': 'created_by_id_uuid',
+    },
   };
 
   /// High-speed batch applier for initial snapshot chunks (1 SQLite transaction per 1,000 rows = ~50x faster).
@@ -146,6 +171,11 @@ class SyncApplier {
           'membership_freezes': ['membership_uuid'],
           'invitations': ['membership_uuid'],
           'check_ins': ['client_uuid', 'membership_uuid'],
+          'work_times': ['user_uuid'],
+          'attendances': ['user_uuid'],
+          'vacations': ['user_uuid'],
+          'cash_advances': ['user_uuid'],
+          'penalties': ['user_uuid'],
         };
         var missingParent = false;
         for (final reqCol in (requiredParents[table] ?? const <String>[])) {
