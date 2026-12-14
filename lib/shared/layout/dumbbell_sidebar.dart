@@ -40,9 +40,12 @@ class SidebarSection {
   final List<SidebarSubItem> subItems;
 }
 
-/// Exact Dumbbell-Design-System Sidebar:
-/// - 3 modes: Expanded (276px), Expand-on-Hover (88px->276px), Icons-Only + Flyout (88px)
-/// - Grouped sections, collapsible inline sub-lists, dynamic Favourites (Star), Staff badge + Logout
+/// Exact Dumbbell Web Design System Sidebar (`Sidebar.tsx`):
+/// - Background: `t.paper` (`#F4F4F1` Light / `#080808` Dark) with `t.ink`
+/// - Circular `56x56` `#FFD400` brand mark
+/// - 3 modes: Expanded (276px), Expand-on-Hover (92px->276px), Icons-Only + `t.raise` Flyout
+/// - Active section merges into `t.stage` with `#FFD400` icon pill; inline sub-items use `rounded-2xl`
+/// - Dynamic Favourites (`Star`), clean bottom divider + `تسجيل الخروج · {managerName}`
 class DumbbellSidebar extends ConsumerStatefulWidget {
   const DumbbellSidebar({
     super.key,
@@ -172,64 +175,65 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
       builder: (ctx) {
         final t = context.tokens;
         return Positioned(
-          top: pos.dy.clamp(16.0, MediaQuery.of(context).size.height - 260),
-          right: isRtl ? (screenW - pos.dx + 10) : null,
-          left: isRtl ? null : (pos.dx + size.width + 10),
+          top: pos.dy.clamp(16.0, MediaQuery.of(context).size.height - 280),
+          right: isRtl ? (screenW - pos.dx + 12) : null,
+          left: isRtl ? null : (pos.dx + size.width + 12),
           child: MouseRegion(
             onEnter: (_) => _flyoutCloseTimer?.cancel(),
             onExit: (_) => _scheduleFlyoutClose(),
             child: Material(
               color: Colors.transparent,
               child: Container(
-                width: 230,
+                width: 260,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF141416),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: t.sideRule),
-                  boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 24, offset: Offset(0, 10))],
+                  color: t.raise,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 32, offset: Offset(0, 14))],
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       child: Text(
                         sec.label,
-                        style: TextStyle(color: t.accent, fontSize: 12, fontWeight: FontWeight.w800),
+                        style: TextStyle(color: t.ink, fontSize: 15, fontWeight: FontWeight.w800),
                       ),
                     ),
-                    Divider(height: 8, color: t.sideRule),
                     ...sec.subItems.map((sub) {
                       final active = widget.activeKey == sub.key;
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: () {
-                          _removeFlyout();
-                          widget.onSelectKey(sub.key);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: active ? t.accent : Colors.transparent,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(sub.icon, size: 15, color: active ? t.accentInk : t.sideInk.withValues(alpha: 0.75)),
-                              const SizedBox(width: 9),
-                              Expanded(
-                                child: Text(
-                                  sub.label,
-                                  style: TextStyle(
-                                    color: active ? t.accentInk : t.sideInk.withValues(alpha: 0.9),
-                                    fontSize: 12.5,
-                                    fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            _removeFlyout();
+                            widget.onSelectKey(sub.key);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                            decoration: BoxDecoration(
+                              color: active ? t.accent : Colors.transparent,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(sub.icon, size: 16, color: active ? t.accentInk : t.ink2),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    sub.label,
+                                    style: TextStyle(
+                                      color: active ? t.accentInk : t.ink2,
+                                      fontSize: 13.5,
+                                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       );
@@ -274,10 +278,10 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
     final t = context.tokens;
     final gymName = ref.watch(gymNameProvider);
     final mode = ref.watch(desktopModeProvider);
-    final themeMode = ref.watch(themeModeProvider);
     final currentUser = ref.watch(currentUserProvider);
     final wide = _isWide;
     final sections = _buildRenderSections();
+    final managerName = (currentUser?['name'] ?? 'Admin').toString().split(' ').first;
 
     final (IconData modeIcon, String modeTip) = switch (_mode) {
       SidebarMode.expanded => (LucideIcons.menu, 'مفتوحة دائماً — اضغط للتبديل'),
@@ -293,37 +297,40 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
         if (_mode == SidebarMode.hover) setState(() => _hoveringRail = false);
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
-        width: wide ? 276 : 86,
-        decoration: BoxDecoration(
-          color: t.side,
-        ),
+        width: wide ? 276 : 92,
+        color: t.paper,
         child: Column(
           children: [
-            // Brand Header + Mode Toggle
+            // Web-parity Header: Circular 56x56 Accent Mark + Gym Name
             Padding(
-              padding: EdgeInsets.fromLTRB(wide ? 16 : 12, 18, wide ? 14 : 12, 14),
+              padding: EdgeInsets.fromLTRB(wide ? 18 : 14, 20, wide ? 14 : 14, 16),
               child: Row(
                 mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: t.accent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: t.rule.withValues(alpha: 0.4)),
+                    ),
+                    clipBehavior: Clip.antiAlias,
                     child: Image.asset(
                       'assets/images/logo.png',
-                      width: 38,
-                      height: 38,
-                      errorBuilder: (_, __, ___) => Container(
-                        width: 38,
-                        height: 38,
-                        color: t.accent,
-                        alignment: Alignment.center,
-                        child: Text('D', style: TextStyle(fontWeight: FontWeight.w900, color: t.accentInk)),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Center(
+                        child: Text(
+                          gymName.trim().isNotEmpty ? gymName.trim().substring(0, 1).toUpperCase() : 'D',
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 22, color: t.accentInk),
+                        ),
                       ),
                     ),
                   ),
                   if (wide) ...[
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,11 +339,11 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                             gymName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: t.sideInk, fontWeight: FontWeight.w900, fontSize: 15),
+                            style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16),
                           ),
                           Text(
-                            mode == 'sync' ? 'Offline + Sync' : 'Standalone',
-                            style: TextStyle(color: t.accent, fontSize: 11, fontWeight: FontWeight.w700),
+                            mode == 'sync' ? 'متصل بالسحابة' : 'نسخة مستقلة',
+                            style: TextStyle(color: t.ink3, fontSize: 11.5, fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),
@@ -345,7 +352,7 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                       message: modeTip,
                       child: IconButton(
                         onPressed: _cycleMode,
-                        icon: Icon(modeIcon, size: 17, color: t.sideInk.withValues(alpha: 0.75)),
+                        icon: Icon(modeIcon, size: 17, color: t.ink2),
                       ),
                     ),
                   ],
@@ -354,21 +361,20 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
             ),
             if (!wide)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: 6),
                 child: Tooltip(
                   message: modeTip,
                   child: IconButton(
                     onPressed: _cycleMode,
-                    icon: Icon(modeIcon, size: 17, color: t.sideInk.withValues(alpha: 0.75)),
+                    icon: Icon(modeIcon, size: 17, color: t.ink2),
                   ),
                 ),
               ),
-            Divider(height: 1, color: t.sideRule),
 
-            // Sections & Inline Accordion / Flyout Sub-items
+            // Navigation List (matching Web Sidebar.tsx `bg-paper` + `bg-stage` active + `rounded-2xl` sub-items)
             Expanded(
               child: ListView.builder(
-                padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 10, vertical: 10),
+                padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 12, vertical: 6),
                 itemCount: sections.length,
                 itemBuilder: (context, idx) {
                   final sec = sections[idx];
@@ -383,12 +389,12 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                     children: [
                       if (showGroup)
                         Padding(
-                          padding: EdgeInsets.fromLTRB(12, idx == 0 ? 4 : 14, 12, 6),
+                          padding: EdgeInsets.fromLTRB(16, idx == 0 ? 4 : 14, 16, 6),
                           child: Text(
                             sec.group,
                             style: TextStyle(
-                              color: t.sideInk.withValues(alpha: 0.42),
-                              fontSize: 10.5,
+                              color: t.ink3,
+                              fontSize: 11,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.4,
                             ),
@@ -420,36 +426,38 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                               },
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 180),
-                                padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 0, vertical: 11),
+                                padding: EdgeInsets.symmetric(horizontal: wide ? 10 : 0, vertical: 6),
                                 decoration: BoxDecoration(
-                                  color: sectionActive
-                                      ? (hasSub && wide ? Colors.white.withValues(alpha: 0.09) : t.accent)
-                                      : Colors.transparent,
+                                  color: sectionActive ? t.stage : Colors.transparent,
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Row(
                                   mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center,
                                   children: [
-                                    Icon(
-                                      sec.icon,
-                                      size: 18,
-                                      color: sectionActive
-                                          ? (hasSub && wide ? t.accent : t.accentInk)
-                                          : t.sideInk.withValues(alpha: 0.72),
+                                    Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: sectionActive ? t.accent : Colors.transparent,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        sec.icon,
+                                        size: 18,
+                                        color: sectionActive ? t.accentInk : t.ink2,
+                                      ),
                                     ),
                                     if (wide) ...[
-                                      const SizedBox(width: 11),
+                                      const SizedBox(width: 10),
                                       Expanded(
                                         child: Text(
                                           sec.label,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
-                                            color: sectionActive
-                                                ? (hasSub ? t.sideInk : t.accentInk)
-                                                : t.sideInk.withValues(alpha: 0.88),
+                                            color: sectionActive ? t.ink : t.ink2,
                                             fontWeight: sectionActive ? FontWeight.w800 : FontWeight.w600,
-                                            fontSize: 13,
+                                            fontSize: 13.5,
                                           ),
                                         ),
                                       ),
@@ -457,17 +465,13 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                                         _StarPinButton(
                                           starred: _favKeys.contains(sec.id),
                                           onTap: () => _toggleFav(sec.id),
-                                          color: sectionActive ? t.accentInk : t.sideInk,
+                                          color: t.ink2,
                                         ),
                                       if (hasSub)
                                         AnimatedRotation(
                                           turns: isOpen ? 0.5 : 0.0,
                                           duration: const Duration(milliseconds: 180),
-                                          child: Icon(
-                                            LucideIcons.chevronDown,
-                                            size: 15,
-                                            color: t.sideInk.withValues(alpha: 0.6),
-                                          ),
+                                          child: Icon(LucideIcons.chevronDown, size: 15, color: t.ink3),
                                         ),
                                     ],
                                   ],
@@ -479,10 +483,10 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                       ),
                       if (wide && hasSub && isOpen)
                         Padding(
-                          padding: const EdgeInsets.only(right: 18, left: 6, bottom: 6),
+                          padding: const EdgeInsets.only(right: 22, left: 6, bottom: 6, top: 2),
                           child: Container(
                             decoration: BoxDecoration(
-                              border: Border(right: BorderSide(color: t.sideRule, width: 1.5)),
+                              border: Border(right: BorderSide(color: t.rule, width: 2)),
                             ),
                             padding: const EdgeInsets.only(right: 10),
                             child: Column(
@@ -491,22 +495,18 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 3),
                                   child: InkWell(
-                                    borderRadius: BorderRadius.circular(999),
+                                    borderRadius: BorderRadius.circular(16),
                                     onTap: () => widget.onSelectKey(sub.key),
                                     child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 160),
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      duration: const Duration(milliseconds: 150),
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                       decoration: BoxDecoration(
                                         color: subActive ? t.accent : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(999),
+                                        borderRadius: BorderRadius.circular(16),
                                       ),
                                       child: Row(
                                         children: [
-                                          Icon(
-                                            sub.icon,
-                                            size: 15,
-                                            color: subActive ? t.accentInk : t.sideInk.withValues(alpha: 0.65),
-                                          ),
+                                          Icon(sub.icon, size: 15, color: subActive ? t.accentInk : t.ink3),
                                           const SizedBox(width: 9),
                                           Expanded(
                                             child: Text(
@@ -514,8 +514,8 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                color: subActive ? t.accentInk : t.sideInk.withValues(alpha: 0.82),
-                                                fontSize: 12.2,
+                                                color: subActive ? t.accentInk : t.ink2,
+                                                fontSize: 13,
                                                 fontWeight: subActive ? FontWeight.w800 : FontWeight.w600,
                                               ),
                                             ),
@@ -524,7 +524,7 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                                             _StarPinButton(
                                               starred: _favKeys.contains(sub.key),
                                               onTap: () => _toggleFav(sub.key),
-                                              color: subActive ? t.accentInk : t.sideInk,
+                                              color: subActive ? t.accentInk : t.ink3,
                                             ),
                                         ],
                                       ),
@@ -541,103 +541,40 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
               ),
             ),
 
-            // Footer: Staff Badge + Logout + Theme Toggle
+            // Web-parity Footer: Divider + Log out · {managerName}
             Padding(
-              padding: EdgeInsets.all(wide ? 12 : 10),
+              padding: EdgeInsets.fromLTRB(wide ? 16 : 12, 6, wide ? 16 : 12, 14),
               child: Column(
                 children: [
-                  if (currentUser != null && wide) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 15,
-                            backgroundColor: t.accent,
-                            child: Text(
-                              (currentUser['name'] ?? 'U').toString().substring(0, 1).toUpperCase(),
-                              style: TextStyle(color: t.accentInk, fontWeight: FontWeight.w900, fontSize: 13),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  (currentUser['name'] ?? '').toString(),
+                  Divider(height: 12, color: t.rule),
+                  if (currentUser != null)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () async {
+                        await ref.read(gymRepositoryProvider).logoutStaff();
+                        ref.read(currentUserProvider.notifier).state = null;
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        child: Row(
+                          mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center,
+                          children: [
+                            Icon(LucideIcons.logOut, size: 18, color: t.ink2),
+                            if (wide) ...[
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'تسجيل الخروج · $managerName',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: t.sideInk, fontSize: 12, fontWeight: FontWeight.w800),
+                                  style: TextStyle(color: t.ink2, fontSize: 13, fontWeight: FontWeight.w700),
                                 ),
-                                Text(
-                                  (currentUser['email'] ?? '').toString(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: t.sideInk.withValues(alpha: 0.55), fontSize: 10),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'تسجيل الخروج',
-                            icon: Icon(LucideIcons.logOut, size: 16, color: t.danger),
-                            onPressed: () async {
-                              await ref.read(gymRepositoryProvider).logoutStaff();
-                              ref.read(currentUserProvider.notifier).state = null;
-                            },
-                          ),
-                        ],
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (!wide && currentUser != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: IconButton(
-                        tooltip: 'تسجيل الخروج',
-                        icon: Icon(LucideIcons.logOut, size: 18, color: t.danger),
-                        onPressed: () async {
-                          await ref.read(gymRepositoryProvider).logoutStaff();
-                          ref.read(currentUserProvider.notifier).state = null;
-                        },
-                      ),
-                    ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: wide
-                        ? OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: t.sideInk,
-                              backgroundColor: Colors.white.withValues(alpha: 0.05),
-                              side: BorderSide(color: t.sideRule),
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                            ),
-                            onPressed: () {
-                              ref.read(themeModeProvider.notifier).state =
-                                  themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-                            },
-                            icon: Icon(themeMode == ThemeMode.dark ? LucideIcons.sun : LucideIcons.moon, size: 16),
-                            label: Text(themeMode == ThemeMode.dark ? 'الوضع النهاري' : 'الوضع الليلي', style: const TextStyle(fontSize: 12)),
-                          )
-                        : IconButton(
-                            tooltip: themeMode == ThemeMode.dark ? 'الوضع النهاري' : 'الوضع الليلي',
-                            onPressed: () {
-                              ref.read(themeModeProvider.notifier).state =
-                                  themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-                            },
-                            icon: Icon(
-                              themeMode == ThemeMode.dark ? LucideIcons.sun : LucideIcons.moon,
-                              size: 18,
-                              color: t.sideInk.withValues(alpha: 0.8),
-                            ),
-                          ),
-                  ),
                 ],
               ),
             ),
@@ -670,7 +607,7 @@ class _StarPinButton extends StatelessWidget {
         child: Icon(
           LucideIcons.star,
           size: 13,
-          color: starred ? t.accent : color.withValues(alpha: 0.3),
+          color: starred ? t.accent : color.withValues(alpha: 0.35),
         ),
       ),
     );

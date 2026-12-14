@@ -9,6 +9,7 @@ import 'package:dumbbell_desktop/features/finance/expense_categories_screen.dart
 import 'package:dumbbell_desktop/features/finance/finance_screen.dart';
 import 'package:dumbbell_desktop/features/members/invitations_and_leads_screens.dart';
 import 'package:dumbbell_desktop/features/members/member_profile_modal.dart';
+import 'package:dumbbell_desktop/features/members/membership_modals.dart';
 import 'package:dumbbell_desktop/features/members/members_screen.dart';
 import 'package:dumbbell_desktop/features/memberships/memberships_and_plans_screen.dart';
 import 'package:dumbbell_desktop/features/pt_nutrition/pt_nutrition_and_worktime_screens.dart';
@@ -266,8 +267,10 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       if (found) break;
     }
 
+    final themeMode = ref.watch(themeModeProvider);
+
     return Scaffold(
-      backgroundColor: t.side,
+      backgroundColor: t.paper,
       body: Row(
         children: [
           DumbbellSidebar(
@@ -276,47 +279,44 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
             onSelectKey: (k) => setState(() => _activeKey = k),
           ),
 
-          // Main Content Stage (Signature Web Rounded Stage Shell)
+          // Main Content Stage (Exact Web rounded-[36px] bg-stage)
           Expanded(
             child: Container(
-              margin: const EdgeInsets.all(10),
+              margin: const EdgeInsets.fromLTRB(12, 12, 0, 12),
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: t.stage,
-                borderRadius: BorderRadius.circular(28),
+                borderRadius: BorderRadius.circular(36),
               ),
               child: Column(
                 children: [
+                  // Exact Web Topbar (`bg-stage`, circular `bg-sheet` icon pills + `+` accent pill)
                   Container(
-                    height: 62,
+                    height: 74,
                     padding: const EdgeInsets.symmetric(horizontal: 24),
-                    decoration: BoxDecoration(
-                      color: t.sheet,
-                      border: Border(bottom: BorderSide(color: t.rule)),
-                    ),
+                    color: t.stage,
                     child: Row(
                       children: [
                         Text(
                           activeTitle,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
                         ),
                         const Spacer(),
                         InkWell(
                           borderRadius: BorderRadius.circular(999),
                           onTap: _openQuickMemberSearch,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                             decoration: BoxDecoration(
-                              color: t.paper,
+                              color: t.sheet,
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: t.rule),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(LucideIcons.search, size: 14, color: t.ink3),
+                                Icon(LucideIcons.search, size: 15, color: t.ink3),
                                 const SizedBox(width: 8),
-                                Text('بحث سريع عن عضو...', style: TextStyle(fontSize: 12, color: t.ink3, fontWeight: FontWeight.w600)),
+                                Text('بحث سريع...', style: TextStyle(fontSize: 12.5, color: t.ink3, fontWeight: FontWeight.w700)),
                               ],
                             ),
                           ),
@@ -327,6 +327,41 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                           builder: (context, snap, _) => _SyncStatusPill(
                             snapshot: snap,
                             onTap: canAccess('sync') ? () => setState(() => _activeKey = 'sync') : () {},
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Tooltip(
+                          message: themeMode == ThemeMode.dark ? 'الوضع النهاري' : 'الوضع الليلي',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () {
+                              ref.read(themeModeProvider.notifier).state =
+                                  themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+                            },
+                            child: Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(color: t.sheet, shape: BoxShape.circle),
+                              child: Icon(
+                                themeMode == ThemeMode.dark ? LucideIcons.sun : LucideIcons.moon,
+                                size: 17,
+                                color: t.ink2,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Tooltip(
+                          message: 'تسجيل عضو جديد',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () => showMemberOnboardingModal(context, ref),
+                            child: Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
+                              child: Icon(LucideIcons.plus, size: 19, color: t.accentInk),
+                            ),
                           ),
                         ),
                       ],

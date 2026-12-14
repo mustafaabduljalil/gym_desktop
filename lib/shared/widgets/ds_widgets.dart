@@ -8,7 +8,7 @@ class DumbbellPanel extends StatelessWidget {
   const DumbbellPanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(20),
+    this.padding = const EdgeInsets.all(24),
   });
 
   final Widget child;
@@ -21,8 +21,7 @@ class DumbbellPanel extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: t.sheet,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: t.rule),
+        borderRadius: BorderRadius.circular(28),
       ),
       child: child,
     );
