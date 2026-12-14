@@ -53,8 +53,9 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     var role = 'coach';
     final rawRoles = (existing?['role_names'] ?? '').toString().toLowerCase();
     if (rawRoles.contains('admin')) role = 'admin';
-    if (rawRoles.contains('sales')) role = 'sales';
+    if (rawRoles.contains('sale')) role = 'sale';
     if (rawRoles.contains('reception')) role = 'reception';
+    if (rawRoles.contains('worker')) role = 'worker';
     var isActive = existing == null || (existing['is_active'] as num?)?.toInt() != 0;
 
     await showDialog<void>(
@@ -81,9 +82,10 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                         decoration: const InputDecoration(labelText: 'الدور'),
                         items: const [
                           DropdownMenuItem(value: 'coach', child: Text('مدرب (Coach)')),
-                          DropdownMenuItem(value: 'sales', child: Text('مبيعات (Sales)')),
+                          DropdownMenuItem(value: 'sale', child: Text('مبيعات (Sale)')),
                           DropdownMenuItem(value: 'reception', child: Text('استقبال (Reception)')),
                           DropdownMenuItem(value: 'admin', child: Text('مدير (Admin)')),
+                          DropdownMenuItem(value: 'worker', child: Text('عامل (Worker)')),
                         ],
                         onChanged: (v) => setLocal(() => role = v ?? 'coach'),
                       ),
@@ -168,8 +170,8 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
+            child: DumbbellPanel(
+              padding: EdgeInsets.zero,
               child: _users.isEmpty
                   ? Center(child: Text('لا يوجد موظفون.', style: TextStyle(color: t.ink3)))
                   : SingleChildScrollView(
@@ -190,7 +192,11 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                             DataCell(Text((u['role_names'] ?? '[]').toString())),
                             DataCell(Text('${((u['salary'] as num?)?.toDouble() ?? 0).toStringAsFixed(0)} ج.م')),
                             DataCell(StatusPill(status: active ? 'active' : 'inactive')),
-                            DataCell(IconButton(icon: const Icon(LucideIcons.pencil, size: 16), onPressed: () => _openDialog(u))),
+                            DataCell(TableActionButton(
+                              label: 'تعديل',
+                              icon: LucideIcons.pencil,
+                              onPressed: () => _openDialog(u),
+                            )),
                           ]);
                         }).toList(),
                       ),

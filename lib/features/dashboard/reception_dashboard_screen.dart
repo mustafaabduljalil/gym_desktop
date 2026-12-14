@@ -107,13 +107,8 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
           const SizedBox(height: 20),
 
           // USB QR / Barcode + Manual Check-In Panel
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: t.sheet,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: t.rule),
-            ),
+          DumbbellPanel(
+            padding: const EdgeInsets.all(22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -168,53 +163,7 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
           ),
           const SizedBox(height: 20),
 
-          // Live Recent Check-Ins Feed
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: t.sheet,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: t.rule),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('أحدث عمليات الدخول اليوم', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 12),
-                if (recent.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: Text('لا توجد عمليات دخول مسجلة بعد.', style: TextStyle(color: t.ink3))),
-                  )
-                else
-                  DataTable(
-                    columns: const [
-                      DataColumn(label: Text('العضو')),
-                      DataColumn(label: Text('الكود')),
-                      DataColumn(label: Text('الوقت')),
-                      DataColumn(label: Text('نهاية الاشتراك')),
-                      DataColumn(label: Text('المتبقي')),
-                    ],
-                    rows: recent.map((r) {
-                      final rem = (r['remaining_amount'] as num?)?.toDouble() ?? 0.0;
-                      return DataRow(cells: [
-                        DataCell(Text((r['full_name'] ?? '—').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
-                        DataCell(Text((r['code'] ?? '—').toString(), style: const TextStyle(fontFamily: 'monospace'))),
-                        DataCell(Text((r['check_in_time'] ?? '').toString().replaceFirst('T', ' ').substring(0, 16))),
-                        DataCell(Text((r['adjusted_end_date'] ?? '—').toString())),
-                        DataCell(Text(
-                          rem > 0 ? '${rem.toStringAsFixed(0)} ج.م' : 'خالص',
-                          style: TextStyle(color: rem > 0 ? t.caution : t.success, fontWeight: FontWeight.w700),
-                        )),
-                      ]);
-                    }).toList(),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Floor Occupancy (Web Dial/Fuel/Bar) + 7-Day Revenue Chart
+          // Floor Occupancy (Web Dial/Fuel/Bar) + 7-Day Revenue Chart + Follow-ups (Above Recent Check-Ins)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -296,6 +245,53 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 20),
+
+          // Live Recent Check-Ins Feed (latest 5)
+          DumbbellPanel(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Text('أحدث عمليات الدخول اليوم', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    const Spacer(),
+                    Text('آخر 5 عمليات', style: TextStyle(fontSize: 12, color: t.ink3, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (recent.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: Text('لا توجد عمليات دخول مسجلة بعد.', style: TextStyle(color: t.ink3))),
+                  )
+                else
+                  DataTable(
+                    columns: const [
+                      DataColumn(label: Text('العضو')),
+                      DataColumn(label: Text('الكود')),
+                      DataColumn(label: Text('الوقت')),
+                      DataColumn(label: Text('نهاية الاشتراك')),
+                      DataColumn(label: Text('المتبقي')),
+                    ],
+                    rows: recent.take(5).map((r) {
+                      final rem = (r['remaining_amount'] as num?)?.toDouble() ?? 0.0;
+                      return DataRow(cells: [
+                        DataCell(Text((r['full_name'] ?? '—').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
+                        DataCell(Text((r['code'] ?? '—').toString(), style: const TextStyle(fontFamily: 'monospace'))),
+                        DataCell(Text((r['check_in_time'] ?? '').toString().replaceFirst('T', ' ').substring(0, 16))),
+                        DataCell(Text((r['adjusted_end_date'] ?? '—').toString())),
+                        DataCell(Text(
+                          rem > 0 ? '${rem.toStringAsFixed(0)} ج.م' : 'خالص',
+                          style: TextStyle(color: rem > 0 ? t.caution : t.success, fontWeight: FontWeight.w700),
+                        )),
+                      ]);
+                    }).toList(),
+                  ),
+              ],
+            ),
           ),
         ],
       ),

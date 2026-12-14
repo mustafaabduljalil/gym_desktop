@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:bcrypt/bcrypt.dart';
 import 'package:dumbbell_desktop/core/database/local_database.dart';
@@ -159,11 +160,61 @@ class GymRepository {
         ORDER BY p.name ASC
       ''');
 
+  static const Map<String, Set<String>> _roleGroups = {
+    'coaches': {'coach', 'senior_coach', 'head_coach', 'trainer', 'pt'},
+    'sales': {'sale', 'sale_manager', 'sales', 'reception', 'receptionist'},
+    'managers': {'admin', 'manager', 'supervisor', 'owner'},
+    'workers': {'worker', 'cleaner', 'maintenance', 'security'},
+  };
+
+  Set<String> _parseRoleNames(Object? raw) {
+    final str = (raw ?? '').toString().trim();
+    if (str.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(str);
+      if (decoded is List) {
+        return decoded.map((e) => e.toString().trim().toLowerCase()).where((e) => e.isNotEmpty).toSet();
+      }
+    } catch (_) {}
+    return str
+        .replaceAll('[', '')
+        .replaceAll(']', '')
+        .replaceAll('"', '')
+        .replaceAll("'", '')
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+  }
+
+  Future<String?> _activeBranchScopeUuid() async {
+    final deviceBranch = await _effectiveDeviceBranchUuid();
+    if (deviceBranch != null && deviceBranch.isNotEmpty) return deviceBranch;
+    final userUuid = await db.getState('logged_in_user_uuid');
+    if (userUuid != null && userUuid.isNotEmpty) {
+      final rows = await db.db.query(
+        'users',
+        columns: ['branch_uuid'],
+        where: 'sync_uuid = ?',
+        whereArgs: [userUuid],
+        limit: 1,
+      );
+      if (rows.isNotEmpty) {
+        final b = (rows.first['branch_uuid'] ?? '').toString().trim();
+        if (b.isNotEmpty) return b;
+      }
+    }
+    return null;
+  }
+
   Future<List<Map<String, Object?>>> listTrainers() async {
-    final rows = await db.db.query('users', where: 'is_active = 1', orderBy: 'name ASC');
+    final activeBranch = await _activeBranchScopeUuid();
+    final rows = activeBranch != null
+        ? await db.db.query('users', where: 'is_active = 1 AND branch_uuid = ?', whereArgs: [activeBranch], orderBy: 'name ASC')
+        : await db.db.query('users', where: 'is_active = 1', orderBy: 'name ASC');
     return rows.where((u) {
-      final roles = (u['role_names'] ?? '').toString().toLowerCase();
-      return roles.contains('coach') || roles.contains('trainer');
+      final roles = _parseRoleNames(u['role_names']);
+      return roles.any((r) => _roleGroups['coaches']!.contains(r));
     }).toList();
   }
 
@@ -2211,8 +2262,13 @@ class GymRepository {
   Future<List<Map<String, Object?>>> listTeamUsers({
     String roleGroup = 'all',
     String query = '',
+    String? branchUuid,
   }) async {
-    final rows = await db.db.query('users', orderBy: 'is_active DESC, name ASC');
+    final activeBranch = await _activeBranchScopeUuid();
+    final effectiveBranch = (activeBranch != null && activeBranch.isNotEmpty) ? activeBranch : branchUuid;
+    final rows = (effectiveBranch != null && effectiveBranch.isNotEmpty)
+        ? await db.db.query('users', where: 'branch_uuid = ?', whereArgs: [effectiveBranch], orderBy: 'is_active DESC, name ASC')
+        : await db.db.query('users', orderBy: 'is_active DESC, name ASC');
     final q = query.trim().toLowerCase();
     return rows.where((u) {
       if (q.isNotEmpty) {
@@ -2222,14 +2278,12 @@ class GymRepository {
         if (!name.contains(q) && !phone.contains(q) && !email.contains(q)) return false;
       }
       if (roleGroup == 'all') return true;
-      final roles = (u['role_names'] ?? '').toString().toLowerCase();
-      return switch (roleGroup) {
-        'coaches' => roles.contains('coach') || roles.contains('trainer'),
-        'sales' => roles.contains('sales'),
-        'managers' => roles.contains('admin') || roles.contains('manager'),
-        'workers' => !roles.contains('coach') && !roles.contains('sales') && !roles.contains('admin') && !roles.contains('manager'),
-        _ => true,
-      };
+      final roles = _parseRoleNames(u['role_names']);
+      final allowed = _roleGroups[roleGroup];
+      if (allowed != null) {
+        return roles.any(allowed.contains);
+      }
+      return roles.contains(roleGroup.toLowerCase());
     }).toList();
   }
 
@@ -2249,6 +2303,9 @@ class GymRepository {
     final origin = (await vault.readDeviceUuid()) ?? 'desktop-local';
 
     var effectiveBranch = branchUuid;
+    if (effectiveBranch == null || effectiveBranch.isEmpty) {
+      effectiveBranch = await _activeBranchScopeUuid();
+    }
     if (effectiveBranch == null || effectiveBranch.isEmpty) {
       final branches = await db.db.query('branches', limit: 1);
       effectiveBranch = branches.isNotEmpty ? branches.first['sync_uuid']?.toString() : null;
