@@ -63,7 +63,6 @@ class DumbbellSidebar extends ConsumerStatefulWidget {
 }
 
 class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
-  SidebarMode _mode = SidebarMode.expanded;
   bool _hoveringRail = false;
   String? _openSectionId;
   List<String> _favKeys = [];
@@ -99,32 +98,16 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
     final modeStr = await db.getState('sidebar_mode');
     final favJson = await db.getState('sidebar_favs');
     if (!mounted) return;
+    if (modeStr == 'expanded' || modeStr == 'hover' || modeStr == 'collapsed') {
+      ref.read(sidebarModeProvider.notifier).state = modeStr!;
+    }
     setState(() {
-      _mode = switch (modeStr) {
-        'hover' => SidebarMode.hover,
-        'collapsed' => SidebarMode.collapsed,
-        _ => SidebarMode.expanded,
-      };
       if (favJson != null && favJson.isNotEmpty) {
         try {
           _favKeys = (jsonDecode(favJson) as List).map((e) => e.toString()).toList();
         } catch (_) {}
       }
     });
-  }
-
-  Future<void> _cycleMode() async {
-    final next = switch (_mode) {
-      SidebarMode.expanded => SidebarMode.hover,
-      SidebarMode.hover => SidebarMode.collapsed,
-      SidebarMode.collapsed => SidebarMode.expanded,
-    };
-    _removeFlyout();
-    setState(() {
-      _mode = next;
-      _hoveringRail = false;
-    });
-    await ref.read(localDatabaseProvider).setState('sidebar_mode', next.name);
   }
 
   Future<void> _toggleFav(String key) async {
@@ -147,7 +130,19 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
     return null;
   }
 
-  bool get _isWide => _mode == SidebarMode.expanded || (_mode == SidebarMode.hover && _hoveringRail);
+  SidebarMode _currentMode() {
+    final m = ref.watch(sidebarModeProvider);
+    return switch (m) {
+      'expanded' => SidebarMode.expanded,
+      'hover' => SidebarMode.hover,
+      _ => SidebarMode.collapsed,
+    };
+  }
+
+  bool get _isWide {
+    final m = _currentMode();
+    return m == SidebarMode.expanded || (m == SidebarMode.hover && _hoveringRail);
+  }
 
   void _removeFlyout() {
     _flyoutEntry?.remove();
@@ -279,22 +274,18 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
     final gymName = ref.watch(gymNameProvider);
     final mode = ref.watch(desktopModeProvider);
     final currentUser = ref.watch(currentUserProvider);
+    final sidebarMode = _currentMode();
     final wide = _isWide;
-    final sections = _buildRenderSections();
+    final hasSettings = widget.sections.any((s) => s.id == 'settings');
+    final sections = _buildRenderSections().where((s) => wide || s.id != 'settings').toList();
     final managerName = (currentUser?['name'] ?? 'Admin').toString().split(' ').first;
-
-    final (IconData modeIcon, String modeTip) = switch (_mode) {
-      SidebarMode.expanded => (LucideIcons.menu, 'مفتوحة دائماً — اضغط للتبديل'),
-      SidebarMode.hover => (LucideIcons.mousePointer2, 'تُفتح عند المرور — اضغط للتبديل'),
-      SidebarMode.collapsed => (LucideIcons.ellipsisVertical, 'أيقونات فقط — اضغط للتبديل'),
-    };
 
     return MouseRegion(
       onEnter: (_) {
-        if (_mode == SidebarMode.hover) setState(() => _hoveringRail = true);
+        if (sidebarMode == SidebarMode.hover) setState(() => _hoveringRail = true);
       },
       onExit: (_) {
-        if (_mode == SidebarMode.hover) setState(() => _hoveringRail = false);
+        if (sidebarMode == SidebarMode.hover) setState(() => _hoveringRail = false);
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 240),
@@ -348,28 +339,10 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                         ],
                       ),
                     ),
-                    Tooltip(
-                      message: modeTip,
-                      child: IconButton(
-                        onPressed: _cycleMode,
-                        icon: Icon(modeIcon, size: 17, color: t.ink2),
-                      ),
-                    ),
                   ],
                 ],
               ),
             ),
-            if (!wide)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Tooltip(
-                  message: modeTip,
-                  child: IconButton(
-                    onPressed: _cycleMode,
-                    icon: Icon(modeIcon, size: 17, color: t.ink2),
-                  ),
-                ),
-              ),
 
             // Navigation List (1:1 Web Sidebar.tsx `RailRow` + `SubList`)
             Expanded(
@@ -415,12 +388,36 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
               ),
             ),
 
-            // Web-parity Footer: Divider + Log out · {managerName}
+            // Web-parity Footer: Circular Settings & Log out pills (narrow) or Log out · {managerName} (wide)
             Padding(
-              padding: EdgeInsets.fromLTRB(wide ? 16 : 12, 6, wide ? 16 : 12, 14),
+              padding: EdgeInsets.fromLTRB(wide ? 16 : 22, 6, wide ? 16 : 22, 16),
               child: Column(
                 children: [
-                  Divider(height: 12, color: t.rule),
+                  if (wide) Divider(height: 12, color: t.rule),
+                  if (!wide && hasSettings)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Tooltip(
+                        message: 'الإعدادات',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () => widget.onSelectKey('settings'),
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: widget.activeKey == 'settings' ? t.accent : t.sheet,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              LucideIcons.settings,
+                              size: 20,
+                              color: widget.activeKey == 'settings' ? t.accentInk : t.ink2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   if (currentUser != null)
                     InkWell(
                       borderRadius: BorderRadius.circular(999),
@@ -428,26 +425,30 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                         await ref.read(gymRepositoryProvider).logoutStaff();
                         ref.read(currentUserProvider.notifier).state = null;
                       },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        child: Row(
-                          mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center,
-                          children: [
-                            Icon(LucideIcons.logOut, size: 18, color: t.ink2),
-                            if (wide) ...[
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'تسجيل الخروج · $managerName',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: t.ink2, fontSize: 13, fontWeight: FontWeight.w700),
-                                ),
+                      child: wide
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                              child: Row(
+                                children: [
+                                  Icon(LucideIcons.logOut, size: 18, color: t.ink2),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      'تسجيل الخروج · $managerName',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: t.ink2, fontSize: 13, fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ],
-                        ),
-                      ),
+                            )
+                          : Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(color: t.sheet, shape: BoxShape.circle),
+                              child: Icon(LucideIcons.logOut, size: 20, color: t.ink2),
+                            ),
                     ),
                 ],
               ),

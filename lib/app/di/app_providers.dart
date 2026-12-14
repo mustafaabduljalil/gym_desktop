@@ -54,6 +54,7 @@ final checkInEngineProvider = Provider<CheckInEngine>((ref) {
 });
 
 final themeModeProvider = StateProvider<ThemeMode>((_) => ThemeMode.light);
+final sidebarModeProvider = StateProvider<String>((_) => 'collapsed');
 final brandHexProvider = StateProvider<String>((_) => '#FFD400');
 final gymNameProvider = StateProvider<String>((_) => 'Dumbbell Gym');
 final desktopModeProvider = StateProvider<String>((_) => 'sync');

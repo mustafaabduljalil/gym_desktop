@@ -189,20 +189,27 @@ class FloorOccupancyVisual extends StatelessWidget {
       );
     }
 
-    // Default: 'dial' (Circular Arc Gauge)
+    // Default: 'dial' (Web Speedometer Arc Gauge)
     return Center(
       child: SizedBox(
-        width: 150,
-        height: 106,
+        width: 220,
+        height: 150,
         child: CustomPaint(
-          painter: _FloorDialPainter(progress: pct, trackColor: t.paper, activeColor: activeColor),
+          painter: _FloorDialPainter(
+            progress: pct,
+            trackColor: t.stage,
+            activeColor: activeColor,
+            dangerColor: t.danger.withValues(alpha: 0.25),
+            tickColor: t.ink3.withValues(alpha: 0.45),
+            needleColor: t.ink,
+          ),
           child: Align(
-            alignment: const Alignment(0, 0.55),
+            alignment: const Alignment(0, 0.45),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('$pctInt%', style: DumbbellTheme.scoreStyle(context, fontSize: 30, color: t.ink)),
-                Text('$current / $capacity', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: t.ink3)),
+                Text('$current', style: DumbbellTheme.scoreStyle(context, fontSize: 38, color: t.ink)),
+                Text('داخل الصالة الآن', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: t.ink3)),
               ],
             ),
           ),
@@ -213,33 +220,87 @@ class FloorOccupancyVisual extends StatelessWidget {
 }
 
 class _FloorDialPainter extends CustomPainter {
-  _FloorDialPainter({required this.progress, required this.trackColor, required this.activeColor});
+  _FloorDialPainter({
+    required this.progress,
+    required this.trackColor,
+    required this.activeColor,
+    required this.dangerColor,
+    required this.tickColor,
+    required this.needleColor,
+  });
+
   final double progress;
   final Color trackColor;
   final Color activeColor;
+  final Color dangerColor;
+  final Color tickColor;
+  final Color needleColor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height * 0.82);
-    final radius = math.min(size.width / 2 - 12, size.height * 0.72);
+    final center = Offset(size.width / 2, size.height * 0.78);
+    final radius = math.min(size.width / 2 - 18, size.height * 0.68);
     final rect = Rect.fromCircle(center: center, radius: radius);
+
+    const startAngle = math.pi * 0.85;
+    const sweepTotal = math.pi * 1.3;
 
     final trackPaint = Paint()
       ..color = trackColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 14
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = 16
+      ..strokeCap = StrokeCap.butt;
+
+    final dangerPaint = Paint()
+      ..color = dangerColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 16
+      ..strokeCap = StrokeCap.butt;
 
     final activePaint = Paint()
       ..color = activeColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 14
+      ..strokeWidth = 16
       ..strokeCap = StrokeCap.round;
 
-    canvas.drawArc(rect, math.pi, math.pi, false, trackPaint);
+    canvas.drawArc(rect, startAngle, sweepTotal * 0.8, false, trackPaint);
+    canvas.drawArc(rect, startAngle + sweepTotal * 0.8, sweepTotal * 0.2, false, dangerPaint);
     if (progress > 0) {
-      canvas.drawArc(rect, math.pi, math.pi * progress.clamp(0.0, 1.0), false, activePaint);
+      canvas.drawArc(rect, startAngle, sweepTotal * progress.clamp(0.0, 1.0), false, activePaint);
     }
+
+    // Inner tick marks
+    final tickPaint = Paint()
+      ..color = tickColor
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    const ticks = 20;
+    for (var i = 0; i <= ticks; i++) {
+      final frac = i / ticks;
+      final a = startAngle + sweepTotal * frac;
+      final isMajor = i % 5 == 0;
+      final rOuter = radius - 14;
+      final rInner = rOuter - (isMajor ? 8 : 4);
+      canvas.drawLine(
+        Offset(center.dx + math.cos(a) * rInner, center.dy + math.sin(a) * rInner),
+        Offset(center.dx + math.cos(a) * rOuter, center.dy + math.sin(a) * rOuter),
+        tickPaint,
+      );
+    }
+
+    // Speedometer needle at progress angle
+    final needleAngle = startAngle + sweepTotal * progress.clamp(0.0, 1.0);
+    final needlePaint = Paint()
+      ..color = needleColor
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round;
+    final nStart = radius - 22;
+    final nEnd = radius + 6;
+    canvas.drawLine(
+      Offset(center.dx + math.cos(needleAngle) * nStart, center.dy + math.sin(needleAngle) * nStart),
+      Offset(center.dx + math.cos(needleAngle) * nEnd, center.dy + math.sin(needleAngle) * nEnd),
+      needlePaint,
+    );
   }
 
   @override

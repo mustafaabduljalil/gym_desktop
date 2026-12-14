@@ -247,19 +247,16 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final sections = rawSections.where((s) => s.page != null || s.subItems.isNotEmpty).toList();
 
     Widget activePage = const ReceptionDashboardScreen();
-    String activeTitle = 'لوحة التحكم';
     bool found = false;
     for (final s in sections) {
       if (s.id == _activeKey && s.page != null) {
         activePage = s.page!;
-        activeTitle = s.label;
         found = true;
         break;
       }
       for (final sub in s.subItems) {
         if (sub.key == _activeKey) {
           activePage = sub.page;
-          activeTitle = sub.label;
           found = true;
           break;
         }
@@ -290,38 +287,49 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
               ),
               child: Column(
                 children: [
-                  // Exact Web Topbar (`bg-stage`, circular `bg-sheet` icon pills + `+` accent pill)
+                  // Exact Web Topbar (`Screenshot`: wide search pill + circular `t.sheet` icon pills + `⋮` sidebar mode + user avatar)
                   Container(
-                    height: 74,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    height: 76,
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
                     color: t.stage,
                     child: Row(
                       children: [
-                        Text(
-                          activeTitle,
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-                        ),
-                        const Spacer(),
                         InkWell(
                           borderRadius: BorderRadius.circular(999),
                           onTap: _openQuickMemberSearch,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            width: 310,
+                            height: 44,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                             decoration: BoxDecoration(
                               color: t.sheet,
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Row(
-                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(LucideIcons.search, size: 15, color: t.ink3),
-                                const SizedBox(width: 8),
-                                Text('بحث سريع...', style: TextStyle(fontSize: 12.5, color: t.ink3, fontWeight: FontWeight.w700)),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'بحث في الصفحات أو الأعضاء...',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 13, color: t.ink3, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: t.paper,
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: Text('⌘ K', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: t.ink3)),
+                                ),
                               ],
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const Spacer(),
                         ValueListenableBuilder<SyncHealthSnapshot>(
                           valueListenable: syncEngine.health,
                           builder: (context, snap, _) => _SyncStatusPill(
@@ -329,7 +337,29 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                             onTap: canAccess('sync') ? () => setState(() => _activeKey = 'sync') : () {},
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
+                        PopupMenuButton<String>(
+                          tooltip: 'وضع القائمة الجانبية',
+                          onSelected: (v) async {
+                            ref.read(sidebarModeProvider.notifier).state = v;
+                            await ref.read(localDatabaseProvider).setState('sidebar_mode', v);
+                          },
+                          itemBuilder: (_) {
+                            final curMode = ref.read(sidebarModeProvider);
+                            return [
+                              CheckedPopupMenuItem(value: 'collapsed', checked: curMode == 'collapsed', child: const Text('أيقونات فقط')),
+                              CheckedPopupMenuItem(value: 'hover', checked: curMode == 'hover', child: const Text('تُفتح عند المرور')),
+                              CheckedPopupMenuItem(value: 'expanded', checked: curMode == 'expanded', child: const Text('مفتوحة دائماً')),
+                            ];
+                          },
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(color: t.sheet, shape: BoxShape.circle),
+                            child: Icon(LucideIcons.ellipsisVertical, size: 17, color: t.ink2),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Tooltip(
                           message: themeMode == ThemeMode.dark ? 'الوضع النهاري' : 'الوضع الليلي',
                           child: InkWell(
@@ -339,8 +369,8 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                                   themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
                             },
                             child: Container(
-                              width: 42,
-                              height: 42,
+                              width: 40,
+                              height: 40,
                               decoration: BoxDecoration(color: t.sheet, shape: BoxShape.circle),
                               child: Icon(
                                 themeMode == ThemeMode.dark ? LucideIcons.sun : LucideIcons.moon,
@@ -350,19 +380,56 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Tooltip(
                           message: 'تسجيل عضو جديد',
                           child: InkWell(
                             borderRadius: BorderRadius.circular(999),
                             onTap: () => showMemberOnboardingModal(context, ref),
                             child: Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
-                              child: Icon(LucideIcons.plus, size: 19, color: t.accentInk),
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(color: t.sheet, shape: BoxShape.circle),
+                              child: Icon(LucideIcons.plus, size: 18, color: t.ink2),
                             ),
                           ),
+                        ),
+                        const SizedBox(width: 10),
+                        Builder(
+                          builder: (context) {
+                            final name = (currentUser?['name'] ?? 'Admin').toString().trim();
+                            final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'A';
+                            return Container(
+                              height: 42,
+                              padding: const EdgeInsets.fromLTRB(12, 3, 4, 3),
+                              decoration: BoxDecoration(
+                                color: t.sheet.withValues(alpha: 0.7),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
+                                    child: Center(
+                                      child: Text(initial, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: t.accentInk)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('أهلاً،', style: TextStyle(fontSize: 10, color: t.ink3, height: 1.1)),
+                                      Text(name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: t.ink, height: 1.15)),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),

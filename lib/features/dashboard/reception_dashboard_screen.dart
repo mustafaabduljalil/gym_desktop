@@ -79,91 +79,320 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final currentUser = ref.watch(currentUserProvider);
+    final firstName = (currentUser?['name'] ?? 'Admin').toString().trim().split(' ').first;
     final recent = (_metrics['recent_checkins'] as List).cast<Map<String, Object?>>();
     final expiring = (_metrics['expiring_soon'] as List? ?? []).cast<Map<String, Object?>>();
     final dueInst = (_metrics['due_installments'] as List? ?? []).cast<Map<String, Object?>>();
     final todayIn = (_metrics['today_checkins'] as num?)?.toInt() ?? 0;
     final capacity = ((_metrics['branch_capacity'] as num?)?.toInt() ?? 140).clamp(1, 100000);
+    final loadPct = (todayIn / capacity * 100).clamp(0, 100).round();
     final floorStyle = (_metrics['floor_display_style'] ?? 'dial').toString();
     final rev7d = (_metrics['revenue_7d'] as List? ?? []).cast<Map<String, dynamic>>();
 
+    final now = DateTime.now();
+    final greeting = now.hour < 12 ? 'صباح الخير' : 'مساء الخير';
+    final dateStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(28, 8, 28, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // KPI Row
+          // 1. Web Header Hero (`Header.tsx` 1:1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 22),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(color: t.paper, borderRadius: BorderRadius.circular(16)),
+                  child: Icon(LucideIcons.dumbbell, size: 26, color: t.ink),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 10,
+                        runSpacing: 6,
+                        children: [
+                          Text(
+                            '$greeting، $firstName',
+                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: t.ink, letterSpacing: -0.3),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(999)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(LucideIcons.calendar, size: 13, color: t.ink3),
+                                const SizedBox(width: 5),
+                                Text(dateStr, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: t.ink2)),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(999)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(LucideIcons.clock, size: 13, color: t.ink3),
+                                const SizedBox(width: 5),
+                                Text(timeStr, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: t.ink2)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'إشغال الصالة $loadPct% · ${expiring.length} اشتراكات تنتهي قريباً',
+                        style: TextStyle(fontSize: 13, color: t.ink3, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () => _scanFocus.requestFocus(),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+                    decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(999)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(color: t.accentInk, shape: BoxShape.circle),
+                          child: Icon(LucideIcons.plus, size: 18, color: t.accent),
+                        ),
+                        const SizedBox(width: 10),
+                        Text('تسجيل دخول عضو', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: t.accentInk)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // 2. Web Main 2:1 Hero (`FloorPanel` 2/3 + `CheckinsPanel` 1/3)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 2,
+                child: DumbbellPanel(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Text('الإشغال الفوري للصالة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(color: t.paper, borderRadius: BorderRadius.circular(999)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(width: 7, height: 7, decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle)),
+                                const SizedBox(width: 7),
+                                Text('جهاز الدخول متصل', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: t.ink2)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FloorOccupancyVisual(style: floorStyle, current: todayIn, capacity: capacity),
+                          ),
+                          const SizedBox(width: 20),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                _floorMetricPill(context, 'الحمل', '$loadPct%', highlighted: true),
+                                const SizedBox(height: 10),
+                                _floorMetricPill(context, 'السعة', '$capacity'),
+                                const SizedBox(height: 10),
+                                _floorMetricPill(context, 'دخول اليوم', '$todayIn'),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Text('خلال اليوم', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: t.ink2)),
+                          const Spacer(),
+                          _legendDot(t.ink3, 'فعلي'),
+                          const SizedBox(width: 10),
+                          _legendDot(t.accent, 'الآن'),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: List.generate(16, (i) {
+                          final hour = 7 + i;
+                          final isNow = now.hour == hour;
+                          return Expanded(
+                            child: Container(
+                              height: 30,
+                              margin: EdgeInsets.only(left: i == 15 ? 0 : 4),
+                              decoration: BoxDecoration(
+                                color: t.paper,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              alignment: Alignment.bottomCenter,
+                              child: Container(
+                                height: isNow ? 6 : 4,
+                                decoration: BoxDecoration(
+                                  color: isNow ? t.accent : t.rule,
+                                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                flex: 1,
+                child: DumbbellPanel(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Text('أحدث عمليات الدخول', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(color: t.paper, borderRadius: BorderRadius.circular(999)),
+                            child: Text('$todayIn اليوم', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: t.ink2)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _scanCtrl,
+                              focusNode: _scanFocus,
+                              autofocus: true,
+                              onSubmitted: _handleScan,
+                              decoration: const InputDecoration(
+                                hintText: 'امسح QR أو اكتب الكود...',
+                                prefixIcon: Icon(LucideIcons.qrCode, size: 16),
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            onPressed: () => _handleScan(_scanCtrl.text),
+                            child: const Text('دخول'),
+                          ),
+                        ],
+                      ),
+                      if (_lastOutcome != null) ...[
+                        const SizedBox(height: 10),
+                        _buildOutcomeBanner(context, _lastOutcome!),
+                      ],
+                      const SizedBox(height: 14),
+                      if (recent.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 48),
+                          child: Center(child: Text('لا توجد عمليات دخول مسجلة اليوم بعد', style: TextStyle(fontSize: 12.5, color: t.ink3))),
+                        )
+                      else
+                        ...recent.take(5).map((r) {
+                          final rem = (r['remaining_amount'] as num?)?.toDouble() ?? 0.0;
+                          final timeRaw = (r['check_in_time'] ?? '').toString();
+                          final hhmm = timeRaw.length >= 16 ? timeRaw.substring(11, 16) : timeRaw;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(color: t.paper, borderRadius: BorderRadius.circular(14)),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text((r['full_name'] ?? '—').toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                                      Text('${r['code'] ?? '—'} · $hhmm', style: TextStyle(fontSize: 11, color: t.ink3)),
+                                    ],
+                                  ),
+                                ),
+                                StatusPill(status: rem > 0 ? 'متبقي ${rem.toStringAsFixed(0)}' : 'active'),
+                              ],
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+
+          // 3. KPI Row + Quick Actions
           Row(
             children: [
-              _kpiCard(context, 'دخول اليوم', '${_metrics['today_checkins']} / $capacity', LucideIcons.scanLine, t.ink),
-              const SizedBox(width: 14),
               _kpiCard(context, 'الأعضاء النشطين', '${_metrics['active_members']}', LucideIcons.users, t.ink),
               const SizedBox(width: 14),
               _kpiCard(context, 'إيراد اليوم', '${(_metrics['today_revenue'] as double).toStringAsFixed(0)} ج.م', LucideIcons.trendingUp, t.success),
               const SizedBox(width: 14),
               _kpiCard(context, 'مصروفات اليوم', '${(_metrics['today_expenses'] as double).toStringAsFixed(0)} ج.م', LucideIcons.receipt, t.danger),
+              const SizedBox(width: 14),
+              Expanded(
+                child: DumbbellPanel(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _openQuickRegisterDialog,
+                        icon: const Icon(LucideIcons.userPlus, size: 15),
+                        label: const Text('تسجيل عضو جديد'),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _openAddMembershipDialog,
+                        icon: const Icon(LucideIcons.creditCard, size: 15),
+                        label: const Text('إضافة / تجديد اشتراك'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
-          // USB QR / Barcode + Manual Check-In Panel
-          DumbbellPanel(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(LucideIcons.scanLine, size: 20, color: t.ink),
-                    const SizedBox(width: 10),
-                    const Text('تسجيل الدخول الفوري (ماسح USB أو يدوي)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                    const Spacer(),
-                    OutlinedButton.icon(
-                      onPressed: _openAddMembershipDialog,
-                      icon: const Icon(LucideIcons.creditCard, size: 16),
-                      label: const Text('إضافة / تجديد اشتراك'),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: _openQuickRegisterDialog,
-                      icon: const Icon(LucideIcons.userPlus, size: 16),
-                      label: const Text('تسجيل عضو جديد'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _scanCtrl,
-                        focusNode: _scanFocus,
-                        autofocus: true,
-                        onSubmitted: _handleScan,
-                        decoration: const InputDecoration(
-                          hintText: 'امسح باركود / QR العضو أو اكتب الكود أو الهاتف ثم اضغط Enter...',
-                          prefixIcon: Icon(LucideIcons.qrCode, size: 18),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    FilledButton(
-                      onPressed: () => _handleScan(_scanCtrl.text),
-                      child: const Text('تسجيل دخول'),
-                    ),
-                  ],
-                ),
-
-                if (_lastOutcome != null) ...[
-                  const SizedBox(height: 14),
-                  _buildOutcomeBanner(context, _lastOutcome!),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Floor Occupancy (Web Dial/Fuel/Bar) + 7-Day Revenue Chart + Follow-ups (Above Recent Check-Ins)
+          // 4. Follow-ups + 7-Day Revenue
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -172,12 +401,8 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('الإشغال الفوري للصالة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 14),
-                      FloorOccupancyVisual(style: floorStyle, current: todayIn, capacity: capacity),
-                      const SizedBox(height: 18),
-                      const Text('اشتراكات تنتهي خلال 7 أيام', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 8),
+                      const Text('اشتراكات تنتهي خلال 7 أيام', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 10),
                       if (expiring.isEmpty)
                         Text('لا توجد اشتراكات قاربت على الانتهاء.', style: TextStyle(fontSize: 12, color: t.ink3))
                       else
@@ -190,20 +415,7 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
                                 ],
                               ),
                             )),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: DumbbellPanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text('إيرادات آخر 7 أيام (ج.م)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 12),
-                      Revenue7DaysChart(days: rev7d),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 16),
                       const Text('أقساط ومتبقي مستحق التحصيل', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 8),
                       if (dueInst.isEmpty)
@@ -244,57 +456,66 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
                   ),
                 ),
               ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: DumbbellPanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('إيرادات آخر 7 أيام (ج.م)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 12),
+                      Revenue7DaysChart(days: rev7d),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
 
-          // Live Recent Check-Ins Feed (latest 5)
-          DumbbellPanel(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const Text('أحدث عمليات الدخول اليوم', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                    const Spacer(),
-                    Text('آخر 5 عمليات', style: TextStyle(fontSize: 12, color: t.ink3, fontWeight: FontWeight.w700)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (recent.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: Text('لا توجد عمليات دخول مسجلة بعد.', style: TextStyle(color: t.ink3))),
-                  )
-                else
-                  DataTable(
-                    columns: const [
-                      DataColumn(label: Text('العضو')),
-                      DataColumn(label: Text('الكود')),
-                      DataColumn(label: Text('الوقت')),
-                      DataColumn(label: Text('نهاية الاشتراك')),
-                      DataColumn(label: Text('المتبقي')),
-                    ],
-                    rows: recent.take(5).map((r) {
-                      final rem = (r['remaining_amount'] as num?)?.toDouble() ?? 0.0;
-                      return DataRow(cells: [
-                        DataCell(Text((r['full_name'] ?? '—').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
-                        DataCell(Text((r['code'] ?? '—').toString(), style: const TextStyle(fontFamily: 'monospace'))),
-                        DataCell(Text((r['check_in_time'] ?? '').toString().replaceFirst('T', ' ').substring(0, 16))),
-                        DataCell(Text((r['adjusted_end_date'] ?? '—').toString())),
-                        DataCell(Text(
-                          rem > 0 ? '${rem.toStringAsFixed(0)} ج.م' : 'خالص',
-                          style: TextStyle(color: rem > 0 ? t.caution : t.success, fontWeight: FontWeight.w700),
-                        )),
-                      ]);
-                    }).toList(),
-                  ),
-              ],
+  Widget _floorMetricPill(BuildContext context, String label, String value, {bool highlighted = false}) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+      decoration: BoxDecoration(
+        color: highlighted ? t.accent : t.paper,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: highlighted ? t.accentInk : t.ink3,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            value,
+            style: DumbbellTheme.scoreStyle(
+              context,
+              fontSize: 22,
+              color: highlighted ? t.accentInk : t.ink,
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _legendDot(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(width: 10, height: 6, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(99))),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+      ],
     );
   }
 
