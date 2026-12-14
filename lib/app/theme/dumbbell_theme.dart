@@ -256,6 +256,61 @@ class DumbbellTheme {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         ),
       ),
+      dataTableTheme: DataTableThemeData(
+        headingRowColor: WidgetStatePropertyAll(tokens.paper),
+        headingRowHeight: 46,
+        dataRowMinHeight: 52,
+        dataRowMaxHeight: 60,
+        horizontalMargin: 20,
+        columnSpacing: 22,
+        dividerThickness: 0.8,
+        headingTextStyle: GoogleFonts.cairo(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: tokens.ink3,
+        ),
+        dataTextStyle: GoogleFonts.cairo(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: tokens.ink,
+        ),
+        dataRowColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.hovered)) {
+            return tokens.paper.withValues(alpha: 0.75);
+          }
+          return Colors.transparent;
+        }),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: tokens.accentInk,
+        unselectedLabelColor: tokens.ink2,
+        labelStyle: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.w800),
+        unselectedLabelStyle: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.w700),
+        dividerColor: Colors.transparent,
+        indicatorSize: TabBarIndicatorSize.tab,
+        indicator: BoxDecoration(
+          color: tokens.accent,
+          borderRadius: BorderRadius.circular(999),
+        ),
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        thickness: const WidgetStatePropertyAll(6),
+        radius: const Radius.circular(999),
+        thumbColor: WidgetStatePropertyAll(tokens.ink3.withValues(alpha: 0.35)),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: tokens.side,
+        contentTextStyle: GoogleFonts.cairo(color: tokens.sideInk, fontWeight: FontWeight.w700, fontSize: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: tokens.side,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        textStyle: GoogleFonts.cairo(color: tokens.sideInk, fontSize: 11.5, fontWeight: FontWeight.w700),
+      ),
       extensions: [tokens],
     );
   }

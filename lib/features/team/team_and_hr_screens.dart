@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
+import 'package:dumbbell_desktop/shared/widgets/ds_widgets.dart';
+import 'package:dumbbell_desktop/shared/widgets/table_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -187,7 +189,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                             DataCell(Text((u['phone'] ?? '—').toString())),
                             DataCell(Text((u['role_names'] ?? '[]').toString())),
                             DataCell(Text('${((u['salary'] as num?)?.toDouble() ?? 0).toStringAsFixed(0)} ج.م')),
-                            DataCell(Text(active ? 'نشط' : 'معطل', style: TextStyle(color: active ? t.success : t.danger, fontWeight: FontWeight.w700))),
+                            DataCell(StatusPill(status: active ? 'active' : 'inactive')),
                             DataCell(IconButton(icon: const Icon(LucideIcons.pencil, size: 16), onPressed: () => _openDialog(u))),
                           ]);
                         }).toList(),
@@ -312,9 +314,11 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
                             DataCell(Text(out != null ? out.replaceFirst('T', ' ').substring(0, 16) : '—')),
                             DataCell(Text((r['status'] ?? 'present').toString())),
                             DataCell(out == null
-                                ? TextButton(
+                                ? TableActionButton(
+                                    label: 'تسجيل انصراف',
+                                    icon: LucideIcons.logOut,
+                                    tone: TableActionTone.caution,
                                     onPressed: () => ref.read(gymRepositoryProvider).staffCheckOut(r['sync_uuid'].toString()),
-                                    child: const Text('تسجيل انصراف'),
                                   )
                                 : const Text('مكتمل')),
                           ]);
@@ -465,11 +469,22 @@ class _VacationsScreenState extends ConsumerState<VacationsScreen> {
                             DataCell(Text((r['from_date'] ?? '').toString())),
                             DataCell(Text((r['to_date'] ?? '').toString())),
                             DataCell(Text((r['reason'] ?? '—').toString())),
-                            DataCell(Text(status, style: TextStyle(color: status == 'approved' ? t.success : t.caution, fontWeight: FontWeight.w700))),
+                            DataCell(StatusPill(status: status)),
                             DataCell(status == 'pending'
                                 ? Row(mainAxisSize: MainAxisSize.min, children: [
-                                    TextButton(onPressed: () => ref.read(gymRepositoryProvider).updateVacationStatus(r['sync_uuid'].toString(), 'approved'), child: const Text('موافقة')),
-                                    TextButton(onPressed: () => ref.read(gymRepositoryProvider).updateVacationStatus(r['sync_uuid'].toString(), 'rejected'), child: Text('رفض', style: TextStyle(color: t.danger))),
+                                    TableActionButton(
+                                      label: 'موافقة',
+                                      icon: LucideIcons.check,
+                                      tone: TableActionTone.success,
+                                      onPressed: () => ref.read(gymRepositoryProvider).updateVacationStatus(r['sync_uuid'].toString(), 'approved'),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    TableActionButton(
+                                      label: 'رفض',
+                                      icon: LucideIcons.x,
+                                      tone: TableActionTone.danger,
+                                      onPressed: () => ref.read(gymRepositoryProvider).updateVacationStatus(r['sync_uuid'].toString(), 'rejected'),
+                                    ),
                                   ])
                                 : const Text('—')),
                           ]);

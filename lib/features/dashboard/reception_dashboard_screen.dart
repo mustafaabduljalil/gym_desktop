@@ -3,6 +3,8 @@ import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/features/checkin/checkin_engine.dart';
 import 'package:dumbbell_desktop/features/members/membership_modals.dart';
+import 'package:dumbbell_desktop/shared/widgets/ds_widgets.dart';
+import 'package:dumbbell_desktop/shared/widgets/table_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -82,7 +84,8 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
     final dueInst = (_metrics['due_installments'] as List? ?? []).cast<Map<String, Object?>>();
     final todayIn = (_metrics['today_checkins'] as num?)?.toInt() ?? 0;
     final capacity = ((_metrics['branch_capacity'] as num?)?.toInt() ?? 140).clamp(1, 100000);
-    final occPct = (todayIn / capacity).clamp(0.0, 1.0);
+    final floorStyle = (_metrics['floor_display_style'] ?? 'dial').toString();
+    final rev7d = (_metrics['revenue_7d'] as List? ?? []).cast<Map<String, dynamic>>();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -211,41 +214,30 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
           ),
           const SizedBox(height: 20),
 
-          // Floor Occupancy + Expiring Soon + Due Installments
+          // Floor Occupancy (Web Dial/Fuel/Bar) + 7-Day Revenue Chart
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
+                child: DumbbellPanel(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          const Text('نسبة الإشغال اليوم', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                          const Spacer(),
-                          Text('${(occPct * 100).toStringAsFixed(0)}%', style: TextStyle(fontWeight: FontWeight.w800, color: t.accent)),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: LinearProgressIndicator(value: occPct, minHeight: 10, backgroundColor: t.paper, color: t.accent),
-                      ),
-                      const SizedBox(height: 16),
+                      const Text('الإشغال الفوري للصالة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 14),
+                      FloorOccupancyVisual(style: floorStyle, current: todayIn, capacity: capacity),
+                      const SizedBox(height: 18),
                       const Text('اشتراكات تنتهي خلال 7 أيام', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 8),
                       if (expiring.isEmpty)
                         Text('لا توجد اشتراكات قاربت على الانتهاء.', style: TextStyle(fontSize: 12, color: t.ink3))
                       else
-                        ...expiring.take(6).map((e) => Padding(
+                        ...expiring.take(5).map((e) => Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Row(
                                 children: [
                                   Expanded(child: Text('${e['full_name']} (${e['plan_name'] ?? 'باقة'})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
-                                  Text((e['adjusted_end_date'] ?? '').toString(), style: TextStyle(fontSize: 12, color: t.caution, fontWeight: FontWeight.w700)),
+                                  StatusPill(status: (e['adjusted_end_date'] ?? '').toString()),
                                 ],
                               ),
                             )),
@@ -255,18 +247,20 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
+                child: DumbbellPanel(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const Text('إيرادات آخر 7 أيام (ج.م)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 12),
+                      Revenue7DaysChart(days: rev7d),
+                      const SizedBox(height: 18),
                       const Text('أقساط ومتبقي مستحق التحصيل', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 8),
                       if (dueInst.isEmpty)
                         Text('لا توجد أقساط مستحقة حالياً.', style: TextStyle(fontSize: 12, color: t.ink3))
                       else
-                        ...dueInst.take(6).map((d) {
+                        ...dueInst.take(5).map((d) {
                           final rem = (d['remaining_amount'] as num?)?.toDouble() ?? 0;
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -280,7 +274,10 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
                                 ),
                                 Text((d['due_date'] ?? '—').toString(), style: TextStyle(fontSize: 11, color: t.ink3)),
                                 const SizedBox(width: 8),
-                                TextButton(
+                                TableActionButton(
+                                  label: 'تحصيل',
+                                  icon: LucideIcons.banknote,
+                                  tone: TableActionTone.primary,
                                   onPressed: () => showCollectBalanceModal(
                                     context,
                                     ref,
@@ -289,7 +286,6 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
                                     memberCode: (d['client_code'] ?? '').toString(),
                                     remainingAmount: rem,
                                   ),
-                                  child: const Text('تحصيل'),
                                 ),
                               ],
                             ),
@@ -309,25 +305,24 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
   Widget _kpiCard(BuildContext context, String label, String value, IconData icon, Color valueColor) {
     final t = context.tokens;
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: t.sheet,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: t.rule),
-        ),
+      child: DumbbellPanel(
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Text(label, style: TextStyle(fontSize: 12, color: t.ink3, fontWeight: FontWeight.w600)),
+                Text(label, style: TextStyle(fontSize: 12, color: t.ink3, fontWeight: FontWeight.w700)),
                 const Spacer(),
-                Icon(icon, size: 16, color: t.ink3),
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(color: t.paper, borderRadius: BorderRadius.circular(10)),
+                  child: Icon(icon, size: 15, color: t.ink2),
+                ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(value, style: DumbbellTheme.scoreStyle(context, fontSize: 30, color: valueColor)),
+            const SizedBox(height: 10),
+            Text(value, style: DumbbellTheme.scoreStyle(context, fontSize: 32, color: valueColor)),
           ],
         ),
       ),

@@ -1,5 +1,6 @@
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
+import 'package:dumbbell_desktop/shared/widgets/table_action_button.dart';
 import 'package:dumbbell_desktop/core/backup/encrypted_backup_engine.dart';
 import 'package:dumbbell_desktop/core/sync/background_sync_engine.dart';
 import 'package:flutter/material.dart';
@@ -176,7 +177,10 @@ class _SyncAndBackupScreenState extends ConsumerState<SyncAndBackupScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            TextButton(
+                            TableActionButton(
+                              label: 'فحص',
+                              icon: LucideIcons.shieldCheck,
+                              tone: TableActionTone.neutral,
                               onPressed: () async {
                                 final ok = await ref.read(backupEngineProvider).verifyBackup(b.path);
                                 if (context.mounted) {
@@ -185,9 +189,12 @@ class _SyncAndBackupScreenState extends ConsumerState<SyncAndBackupScreen> {
                                   );
                                 }
                               },
-                              child: const Text('فحص'),
                             ),
-                            TextButton(
+                            const SizedBox(width: 6),
+                            TableActionButton(
+                              label: 'استعادة',
+                              icon: LucideIcons.rotateCcw,
+                              tone: TableActionTone.caution,
                               onPressed: _busy
                                   ? null
                                   : () async {
@@ -210,7 +217,6 @@ class _SyncAndBackupScreenState extends ConsumerState<SyncAndBackupScreen> {
                                         if (mounted) setState(() => _busy = false);
                                       }
                                     },
-                              child: Text('استعادة', style: TextStyle(color: t.caution, fontWeight: FontWeight.w700)),
                             ),
                           ],
                         ),

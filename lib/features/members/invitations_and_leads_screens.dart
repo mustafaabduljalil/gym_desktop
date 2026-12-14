@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/features/members/membership_modals.dart';
+import 'package:dumbbell_desktop/shared/widgets/ds_widgets.dart';
+import 'package:dumbbell_desktop/shared/widgets/table_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -194,10 +196,15 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
                             DataCell(Text((r['client_name'] ?? '—').toString())),
                             DataCell(Text((r['membership_code'] ?? '—').toString())),
                             DataCell(Text((r['used_by_name'] ?? '—').toString())),
-                            DataCell(Text(status == 'used' ? 'مستخدمة' : 'متاحة', style: TextStyle(color: status == 'used' ? t.ink3 : t.success, fontWeight: FontWeight.w700))),
+                            DataCell(StatusPill(status: status == 'used' ? 'used' : 'available')),
                             DataCell(status == 'used'
                                 ? const Text('—')
-                                : TextButton(onPressed: () => _useInvitationDialog(r), child: const Text('تسجيل استخدام'))),
+                                : TableActionButton(
+                                    label: 'تسجيل استخدام',
+                                    icon: LucideIcons.check,
+                                    tone: TableActionTone.success,
+                                    onPressed: () => _useInvitationDialog(r),
+                                  )),
                           ]);
                         }).toList(),
                       ),
@@ -369,15 +376,19 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
                           return DataRow(cells: [
                             DataCell(Text((r['full_name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
                             DataCell(Text((r['phone'] ?? '').toString())),
-                            DataCell(Text(status, style: TextStyle(color: status == 'converted' ? t.success : t.caution, fontWeight: FontWeight.w700))),
+                            DataCell(StatusPill(status: status)),
                             DataCell(Text((r['source'] ?? '—').toString())),
                             DataCell(Text((r['notes'] ?? '—').toString())),
                             DataCell(Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(icon: const Icon(LucideIcons.pencil, size: 16), onPressed: () => _openLeadDialog(r)),
-                                if (status != 'converted')
-                                  TextButton(
+                                if (status != 'converted') ...[
+                                  const SizedBox(width: 6),
+                                  TableActionButton(
+                                    label: 'تحويل لعضو',
+                                    icon: LucideIcons.userPlus,
+                                    tone: TableActionTone.primary,
                                     onPressed: () async {
                                       final ok = await showMemberOnboardingModal(context, ref);
                                       if (ok) {
@@ -391,8 +402,8 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
                                             );
                                       }
                                     },
-                                    child: const Text('تحويل لعضو'),
                                   ),
+                                ],
                               ],
                             )),
                           ]);

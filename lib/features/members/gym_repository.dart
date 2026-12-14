@@ -67,10 +67,34 @@ class GymRepository {
 
     final todayCount = (checkins.first['cnt'] as num?)?.toInt() ?? 0;
     final capacity = ((capRow.first['cap'] as num?)?.toInt() ?? 140).clamp(1, 100000);
+    final settingRow = await getSettings();
+    final floorStyle = (settingRow?['floor_display_style'] ?? 'dial').toString();
+
+    final start7d = now.subtract(const Duration(days: 6)).toIso8601String().substring(0, 10);
+    final rev7Rows = await db.db.rawQuery('''
+      SELECT substr(transaction_date, 1, 10) AS d, COALESCE(SUM(amount), 0) AS total
+      FROM transactions
+      WHERE substr(transaction_date, 1, 10) >= ? AND amount > 0
+      GROUP BY substr(transaction_date, 1, 10)
+    ''', [start7d]);
+    final revMap = <String, double>{
+      for (final r in rev7Rows) r['d'].toString(): (r['total'] as num?)?.toDouble() ?? 0.0,
+    };
+    final revenue7d = List.generate(7, (i) {
+      final dt = now.subtract(Duration(days: 6 - i));
+      final iso = dt.toIso8601String().substring(0, 10);
+      return {
+        'date': iso,
+        'label': '${dt.day}/${dt.month}',
+        'total': revMap[iso] ?? 0.0,
+      };
+    });
 
     return {
       'today_checkins': todayCount,
       'branch_capacity': capacity,
+      'floor_display_style': floorStyle,
+      'revenue_7d': revenue7d,
       'active_members': (activeMembers.first['cnt'] as num?)?.toInt() ?? 0,
       'today_revenue': (revenue.first['total'] as num?)?.toDouble() ?? 0.0,
       'today_expenses': (expenses.first['total'] as num?)?.toDouble() ?? 0.0,

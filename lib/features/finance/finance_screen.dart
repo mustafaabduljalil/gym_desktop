@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/features/members/membership_modals.dart';
+import 'package:dumbbell_desktop/shared/widgets/ds_widgets.dart';
 import 'package:dumbbell_desktop/shared/widgets/pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -183,7 +184,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             child: Container(
               decoration: BoxDecoration(
                 color: t.sheet,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: t.rule),
               ),
               child: _transactions.isEmpty
@@ -193,15 +194,18 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                         columns: const [
                           DataColumn(label: Text('التاريخ')),
                           DataColumn(label: Text('النوع')),
+                          DataColumn(label: Text('الدفع')),
                           DataColumn(label: Text('العضو')),
                           DataColumn(label: Text('المبلغ')),
                           DataColumn(label: Text('الملاحظات')),
                         ],
                         rows: _transactions.map((tx) {
                           final amt = (tx['amount'] as num?)?.toDouble() ?? 0.0;
+                          final pm = (tx['payment_method'] as num?)?.toInt() ?? 1;
                           return DataRow(cells: [
                             DataCell(Text((tx['transaction_date'] ?? '').toString().replaceFirst('T', ' ').substring(0, 16))),
-                            DataCell(Text((tx['type'] ?? '').toString())),
+                            DataCell(StatusPill(status: (tx['type'] ?? '').toString())),
+                            DataCell(PaymentMethodBadge(method: pm)),
                             DataCell(Text((tx['client_name'] ?? '—').toString())),
                             DataCell(Text(
                               '${amt >= 0 ? '+' : ''}${amt.toStringAsFixed(2)} ج.م',

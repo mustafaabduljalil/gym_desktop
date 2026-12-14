@@ -1,6 +1,7 @@
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/features/members/membership_modals.dart';
+import 'package:dumbbell_desktop/shared/widgets/table_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -303,8 +304,11 @@ class _MemberProfileDialogState extends ConsumerState<_MemberProfileDialog> {
                                       ],
                                     ),
                                     const SizedBox(width: 8),
-                                    if (rem > 0)
-                                      TextButton(
+                                    if (rem > 0) ...[
+                                      TableActionButton(
+                                        label: 'تحصيل',
+                                        icon: LucideIcons.banknote,
+                                        tone: TableActionTone.primary,
                                         onPressed: () async {
                                           final ok = await showCollectBalanceModal(
                                             context,
@@ -316,12 +320,15 @@ class _MemberProfileDialogState extends ConsumerState<_MemberProfileDialog> {
                                           );
                                           if (ok) _load();
                                         },
-                                        child: const Text('تحصيل'),
                                       ),
+                                      const SizedBox(width: 6),
+                                    ],
                                     if (status == 'active')
-                                      TextButton(
+                                      TableActionButton(
+                                        label: 'تجميد',
+                                        icon: LucideIcons.snowflake,
+                                        tone: TableActionTone.neutral,
                                         onPressed: () => _freezeMembership(m),
-                                        child: const Text('تجميد'),
                                       ),
                                   ],
                                 ),

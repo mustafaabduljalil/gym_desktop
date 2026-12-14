@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/features/members/membership_modals.dart';
+import 'package:dumbbell_desktop/shared/widgets/ds_widgets.dart';
 import 'package:dumbbell_desktop/shared/widgets/pagination_bar.dart';
+import 'package:dumbbell_desktop/shared/widgets/table_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -348,12 +350,15 @@ class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
                             DataCell(Text((m['trainer_name'] ?? '—').toString())),
                             DataCell(Text((m['adjusted_end_date'] ?? m['end_date'] ?? '—').toString())),
                             DataCell(Text('${paid.toStringAsFixed(0)} / ${total.toStringAsFixed(0)} ج.م')),
-                            DataCell(Text(status, style: TextStyle(fontWeight: FontWeight.w800, color: status == 'active' ? t.success : t.danger))),
+                            DataCell(StatusPill(status: status)),
                             DataCell(Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (rem > 0)
-                                  TextButton(
+                                if (rem > 0) ...[
+                                  TableActionButton(
+                                    label: 'تحصيل (${rem.toStringAsFixed(0)})',
+                                    icon: LucideIcons.banknote,
+                                    tone: TableActionTone.primary,
                                     onPressed: () => showCollectBalanceModal(
                                       context,
                                       ref,
@@ -362,23 +367,32 @@ class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
                                       memberCode: (m['client_code'] ?? '').toString(),
                                       remainingAmount: rem,
                                     ),
-                                    child: Text('تحصيل (${rem.toStringAsFixed(0)})', style: TextStyle(color: t.caution, fontWeight: FontWeight.w800)),
                                   ),
-                                TextButton(
+                                  const SizedBox(width: 6),
+                                ],
+                                TableActionButton(
+                                  label: 'تعديل',
+                                  icon: LucideIcons.pencil,
+                                  tone: TableActionTone.neutral,
                                   onPressed: () => _openEditDialog(m),
-                                  child: const Text('تعديل'),
                                 ),
                                 if (status == 'active') ...[
-                                  TextButton(
+                                  const SizedBox(width: 6),
+                                  TableActionButton(
+                                    label: 'تحويل',
+                                    icon: LucideIcons.arrowLeftRight,
+                                    tone: TableActionTone.neutral,
                                     onPressed: () => _openTransferDialog(m),
-                                    child: const Text('تحويل'),
                                   ),
-                                  TextButton(
+                                  const SizedBox(width: 6),
+                                  TableActionButton(
+                                    label: 'إلغاء',
+                                    icon: LucideIcons.x,
+                                    tone: TableActionTone.danger,
                                     onPressed: () => ref.read(gymRepositoryProvider).updateMembershipStatus(
                                           membershipUuid: m['sync_uuid'].toString(),
                                           status: 'cancelled',
                                         ),
-                                    child: Text('إلغاء', style: TextStyle(color: t.danger)),
                                   ),
                                 ],
                               ],
@@ -596,7 +610,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                             DataCell(Text('${p['duration_days']} يوم')),
                             DataCell(Text('${(p['price'] as num?)?.toStringAsFixed(0) ?? 0} ج.م', style: const TextStyle(fontWeight: FontWeight.w800))),
                             DataCell(Text('${p['invitation_limit'] ?? 0}')),
-                            DataCell(Text(active ? 'نشطة' : 'معطلة', style: TextStyle(color: active ? t.success : t.danger, fontWeight: FontWeight.w700))),
+                            DataCell(StatusPill(status: active ? 'active' : 'inactive')),
                             DataCell(IconButton(icon: const Icon(LucideIcons.pencil, size: 16), onPressed: () => _openPlanDialog(p))),
                           ]);
                         }).toList(),
@@ -787,13 +801,15 @@ class _FreezesScreenState extends ConsumerState<FreezesScreen> {
                             DataCell(Text((f['from_date'] ?? '').toString())),
                             DataCell(Text((f['to_date'] ?? '').toString())),
                             DataCell(Text('${f['days']} يوم')),
-                            DataCell(Text(approved ? 'معتمد' : 'قيد المراجعة', style: TextStyle(color: approved ? t.success : t.caution, fontWeight: FontWeight.w700))),
+                            DataCell(StatusPill(status: approved ? 'approved' : 'pending')),
                             DataCell(Text((f['notes'] ?? '—').toString())),
                             DataCell(approved
                                 ? const Text('—')
-                                : TextButton(
+                                : TableActionButton(
+                                    label: 'اعتماد',
+                                    icon: LucideIcons.check,
+                                    tone: TableActionTone.success,
                                     onPressed: () => ref.read(gymRepositoryProvider).approveFreeze(f['sync_uuid'].toString()),
-                                    child: const Text('اعتماد'),
                                   )),
                           ]);
                         }).toList(),

@@ -3,7 +3,9 @@ import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/features/members/member_profile_modal.dart';
 import 'package:dumbbell_desktop/features/members/membership_modals.dart';
+import 'package:dumbbell_desktop/shared/widgets/ds_widgets.dart';
 import 'package:dumbbell_desktop/shared/widgets/pagination_bar.dart';
+import 'package:dumbbell_desktop/shared/widgets/table_action_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -91,7 +93,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
             child: Container(
               decoration: BoxDecoration(
                 color: t.sheet,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: t.rule),
               ),
               child: _members.isEmpty
@@ -123,18 +125,24 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                             ),
                             DataCell(Text((m['phone'] ?? '—').toString())),
                             DataCell(Text((m['latest_plan_name'] ?? '—').toString())),
-                            DataCell(Text(status, style: TextStyle(color: status == 'active' ? t.success : t.danger, fontWeight: FontWeight.w700))),
+                            DataCell(StatusPill(status: status)),
                             DataCell(Text((m['latest_end_date'] ?? '—').toString())),
                             DataCell(Text(rem > 0 ? '${rem.toStringAsFixed(0)} ج.م' : 'خالص')),
                             DataCell(Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                TextButton(
+                                TableActionButton(
+                                  label: 'اشتراك / تجديد',
+                                  icon: LucideIcons.idCard,
+                                  tone: TableActionTone.neutral,
                                   onPressed: () => showAddMembershipModal(context, ref, initialClient: m),
-                                  child: const Text('اشتراك / تجديد'),
                                 ),
-                                if (rem > 0 && memUuid != null && memUuid.isNotEmpty)
-                                  TextButton(
+                                if (rem > 0 && memUuid != null && memUuid.isNotEmpty) ...[
+                                  const SizedBox(width: 6),
+                                  TableActionButton(
+                                    label: 'تحصيل',
+                                    icon: LucideIcons.banknote,
+                                    tone: TableActionTone.primary,
                                     onPressed: () => showCollectBalanceModal(
                                       context,
                                       ref,
@@ -143,8 +151,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                                       memberCode: (m['code'] ?? '').toString(),
                                       remainingAmount: rem,
                                     ),
-                                    child: Text('تحصيل', style: TextStyle(color: t.caution, fontWeight: FontWeight.w800)),
                                   ),
+                                ],
                               ],
                             )),
                           ]);

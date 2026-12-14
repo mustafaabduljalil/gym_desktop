@@ -8,6 +8,7 @@ import 'package:dumbbell_desktop/features/dashboard/reception_dashboard_screen.d
 import 'package:dumbbell_desktop/features/finance/expense_categories_screen.dart';
 import 'package:dumbbell_desktop/features/finance/finance_screen.dart';
 import 'package:dumbbell_desktop/features/members/invitations_and_leads_screens.dart';
+import 'package:dumbbell_desktop/features/members/member_profile_modal.dart';
 import 'package:dumbbell_desktop/features/members/members_screen.dart';
 import 'package:dumbbell_desktop/features/memberships/memberships_and_plans_screen.dart';
 import 'package:dumbbell_desktop/features/pt_nutrition/pt_nutrition_and_worktime_screens.dart';
@@ -30,6 +31,61 @@ class DesktopShell extends ConsumerStatefulWidget {
 
 class _DesktopShellState extends ConsumerState<DesktopShell> {
   String _activeKey = 'dashboard';
+
+  Future<void> _openQuickMemberSearch() async {
+    final ctrl = TextEditingController();
+    List<Map<String, Object?>> hits = [];
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('بحث سريع عن عضو', style: TextStyle(fontWeight: FontWeight.w800)),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: ctrl,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    hintText: 'اكتب الاسم أو الهاتف أو الكود...',
+                    prefixIcon: Icon(LucideIcons.search, size: 17),
+                  ),
+                  onChanged: (q) async {
+                    final rows = await ref.read(gymRepositoryProvider).searchMembers(q, limit: 8);
+                    setLocal(() => hits = rows);
+                  },
+                ),
+                const SizedBox(height: 12),
+                if (hits.isNotEmpty)
+                  SizedBox(
+                    height: 240,
+                    child: ListView.separated(
+                      itemCount: hits.length,
+                      separatorBuilder: (_, __) => Divider(height: 1, color: ctx.tokens.rule),
+                      itemBuilder: (_, i) {
+                        final m = hits[i];
+                        return ListTile(
+                          dense: true,
+                          title: Text((m['full_name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text('${m['code'] ?? ''} · ${m['phone'] ?? ''}'),
+                          trailing: const Icon(LucideIcons.chevronLeft, size: 16),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            showMemberProfileModal(context, ref, m['sync_uuid'].toString());
+                          },
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -245,6 +301,27 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                         ),
                         const Spacer(),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: _openQuickMemberSearch,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: t.paper,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: t.rule),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(LucideIcons.search, size: 14, color: t.ink3),
+                                const SizedBox(width: 8),
+                                Text('بحث سريع عن عضو...', style: TextStyle(fontSize: 12, color: t.ink3, fontWeight: FontWeight.w600)),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
                         ValueListenableBuilder<SyncHealthSnapshot>(
                           valueListenable: syncEngine.health,
                           builder: (context, snap, _) => _SyncStatusPill(
