@@ -21,7 +21,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   String _typeFilter = 'all';
   int? _pmFilter;
   int _page = 1;
-  static const _pageSize = 30;
+  int _pageSize = 10;
   List<Map<String, Object?>> _transactions = [];
   StreamSubscription<Set<String>>? _sub;
 
@@ -222,6 +222,13 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             page: _page,
             pageSize: _pageSize,
             itemCount: _transactions.length,
+            onPageSizeChanged: (s) {
+              setState(() {
+                _pageSize = s;
+                _page = 1;
+              });
+              _load();
+            },
             onPageChanged: (p) {
               setState(() => _page = p);
               _load();

@@ -19,7 +19,7 @@ class _ActivityLogsScreenState extends ConsumerState<ActivityLogsScreen> {
   final _searchCtrl = TextEditingController();
   String _action = 'all';
   int _page = 1;
-  static const _pageSize = 30;
+  int _pageSize = 10;
   List<Map<String, Object?>> _logs = [];
   StreamSubscription<Set<String>>? _sub;
 
@@ -132,6 +132,13 @@ class _ActivityLogsScreenState extends ConsumerState<ActivityLogsScreen> {
             page: _page,
             pageSize: _pageSize,
             itemCount: _logs.length,
+            onPageSizeChanged: (s) {
+              setState(() {
+                _pageSize = s;
+                _page = 1;
+              });
+              _load();
+            },
             onPageChanged: (p) {
               setState(() => _page = p);
               _load();

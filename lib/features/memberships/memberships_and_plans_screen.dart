@@ -21,7 +21,7 @@ class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
   final _searchCtrl = TextEditingController();
   String _statusFilter = 'all';
   int _page = 1;
-  static const _pageSize = 30;
+  int _pageSize = 10;
   List<Map<String, Object?>> _rows = [];
   StreamSubscription<Set<String>>? _sub;
 
@@ -407,6 +407,13 @@ class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
             page: _page,
             pageSize: _pageSize,
             itemCount: _rows.length,
+            onPageSizeChanged: (s) {
+              setState(() {
+                _pageSize = s;
+                _page = 1;
+              });
+              _load();
+            },
             onPageChanged: (p) {
               setState(() => _page = p);
               _load();

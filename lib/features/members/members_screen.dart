@@ -21,7 +21,7 @@ class MembersScreen extends ConsumerStatefulWidget {
 class _MembersScreenState extends ConsumerState<MembersScreen> {
   final _searchCtrl = TextEditingController();
   int _page = 1;
-  static const _pageSize = 30;
+  int _pageSize = 10;
   List<Map<String, Object?>> _members = [];
   StreamSubscription<Set<String>>? _sub;
 
@@ -165,6 +165,13 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
             page: _page,
             pageSize: _pageSize,
             itemCount: _members.length,
+            onPageSizeChanged: (s) {
+              setState(() {
+                _pageSize = s;
+                _page = 1;
+              });
+              _search(_searchCtrl.text);
+            },
             onPageChanged: (p) {
               setState(() => _page = p);
               _search(_searchCtrl.text, resetPage: false);

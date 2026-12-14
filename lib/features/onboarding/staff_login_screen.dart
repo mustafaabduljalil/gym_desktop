@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:flutter/material.dart';
@@ -87,6 +88,8 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final gymName = ref.watch(gymNameProvider);
+    final gymLogoPath = ref.watch(gymLogoPathProvider);
+    final gymLogoUrl = ref.watch(gymLogoUrlProvider);
 
     return Scaffold(
       backgroundColor: t.side,
@@ -109,10 +112,15 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                     Row(
                       children: [
                         Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(14)),
-                          child: Icon(LucideIcons.dumbbell, color: t.accentInk, size: 24),
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
+                          clipBehavior: Clip.antiAlias,
+                          child: (gymLogoPath != null && gymLogoPath.isNotEmpty && File(gymLogoPath).existsSync())
+                              ? Image.file(File(gymLogoPath), fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(LucideIcons.dumbbell, color: t.accentInk, size: 24))
+                              : (gymLogoUrl != null && gymLogoUrl.isNotEmpty)
+                                  ? Image.network(gymLogoUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(LucideIcons.dumbbell, color: t.accentInk, size: 24))
+                                  : Icon(LucideIcons.dumbbell, color: t.accentInk, size: 24),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
