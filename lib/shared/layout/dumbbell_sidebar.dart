@@ -299,19 +299,19 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
-        width: wide ? 276 : 92,
+        width: wide ? 284 : 96,
         color: t.paper,
         child: Column(
           children: [
             // Web-parity Header: Circular 56x56 Accent Mark + Gym Name
             Padding(
-              padding: EdgeInsets.fromLTRB(wide ? 18 : 14, 20, wide ? 14 : 14, 16),
+              padding: EdgeInsets.fromLTRB(wide ? 20 : 14, 20, wide ? 20 : 14, 16),
               child: Row(
                 mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center,
                 children: [
                   Container(
-                    width: 52,
-                    height: 52,
+                    width: 56,
+                    height: 56,
                     decoration: BoxDecoration(
                       color: t.accent,
                       shape: BoxShape.circle,
@@ -371,171 +371,45 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                 ),
               ),
 
-            // Navigation List (matching Web Sidebar.tsx `bg-paper` + `bg-stage` active + `rounded-2xl` sub-items)
+            // Navigation List (1:1 Web Sidebar.tsx `RailRow` + `SubList`)
             Expanded(
               child: ListView.builder(
-                padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 itemCount: sections.length,
                 itemBuilder: (context, idx) {
                   final sec = sections[idx];
-                  final showGroup = wide && (idx == 0 || sections[idx - 1].group != sec.group);
                   final hasSub = sec.subItems.isNotEmpty;
                   final isOpen = _openSectionId == sec.id;
                   final sectionActive = widget.activeKey == sec.id ||
                       sec.subItems.any((sub) => sub.key == widget.activeKey);
 
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (showGroup)
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(16, idx == 0 ? 4 : 14, 16, 6),
-                          child: Text(
-                            sec.group,
-                            style: TextStyle(
-                              color: t.ink3,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.4,
-                            ),
-                          ),
-                        ),
-                      Builder(
-                        builder: (itemCtx) => MouseRegion(
-                          onEnter: (_) {
-                            if (!wide && hasSub) _showFlyout(itemCtx, sec);
-                          },
-                          onExit: (_) {
-                            if (!wide && hasSub) _scheduleFlyoutClose();
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(999),
-                              onTap: () {
-                                if (hasSub) {
-                                  if (!wide) {
-                                    _showFlyout(itemCtx, sec);
-                                  } else {
-                                    setState(() => _openSectionId = isOpen ? null : sec.id);
-                                  }
-                                } else {
-                                  _removeFlyout();
-                                  widget.onSelectKey(sec.id);
-                                }
-                              },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 180),
-                                padding: EdgeInsets.symmetric(horizontal: wide ? 10 : 0, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: sectionActive ? t.stage : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center,
-                                  children: [
-                                    Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: BoxDecoration(
-                                        color: sectionActive ? t.accent : Colors.transparent,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
-                                        sec.icon,
-                                        size: 18,
-                                        color: sectionActive ? t.accentInk : t.ink2,
-                                      ),
-                                    ),
-                                    if (wide) ...[
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          sec.label,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: sectionActive ? t.ink : t.ink2,
-                                            fontWeight: sectionActive ? FontWeight.w800 : FontWeight.w600,
-                                            fontSize: 13.5,
-                                          ),
-                                        ),
-                                      ),
-                                      if (!hasSub && sec.id != 'dashboard')
-                                        _StarPinButton(
-                                          starred: _favKeys.contains(sec.id),
-                                          onTap: () => _toggleFav(sec.id),
-                                          color: t.ink2,
-                                        ),
-                                      if (hasSub)
-                                        AnimatedRotation(
-                                          turns: isOpen ? 0.5 : 0.0,
-                                          duration: const Duration(milliseconds: 180),
-                                          child: Icon(LucideIcons.chevronDown, size: 15, color: t.ink3),
-                                        ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (wide && hasSub && isOpen)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 22, left: 6, bottom: 6, top: 2),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              border: Border(right: BorderSide(color: t.rule, width: 2)),
-                            ),
-                            padding: const EdgeInsets.only(right: 10),
-                            child: Column(
-                              children: sec.subItems.map((sub) {
-                                final subActive = widget.activeKey == sub.key;
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 3),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(16),
-                                    onTap: () => widget.onSelectKey(sub.key),
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 150),
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                      decoration: BoxDecoration(
-                                        color: subActive ? t.accent : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Icon(sub.icon, size: 15, color: subActive ? t.accentInk : t.ink3),
-                                          const SizedBox(width: 9),
-                                          Expanded(
-                                            child: Text(
-                                              sub.label,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: subActive ? t.accentInk : t.ink2,
-                                                fontSize: 13,
-                                                fontWeight: subActive ? FontWeight.w800 : FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                          if (sec.id != 'favorites')
-                                            _StarPinButton(
-                                              starred: _favKeys.contains(sub.key),
-                                              onTap: () => _toggleFav(sub.key),
-                                              color: subActive ? t.accentInk : t.ink3,
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                        ),
-                    ],
+                  return _RailRow(
+                    sec: sec,
+                    wide: wide,
+                    active: sectionActive,
+                    expanded: isOpen,
+                    activeKey: widget.activeKey,
+                    favKeys: _favKeys,
+                    onHoverEnter: (itemCtx) {
+                      if (!wide && hasSub) _showFlyout(itemCtx, sec);
+                    },
+                    onHoverExit: () {
+                      if (!wide && hasSub) _scheduleFlyoutClose();
+                    },
+                    onPress: (itemCtx) {
+                      if (hasSub) {
+                        if (!wide) {
+                          _showFlyout(itemCtx, sec);
+                        } else {
+                          setState(() => _openSectionId = isOpen ? null : sec.id);
+                        }
+                      } else {
+                        _removeFlyout();
+                        widget.onSelectKey(sec.id);
+                      }
+                    },
+                    onSelectSub: (key) => widget.onSelectKey(key),
+                    onToggleFav: _toggleFav,
                   );
                 },
               ),
@@ -579,6 +453,255 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RailRow extends StatefulWidget {
+  const _RailRow({
+    required this.sec,
+    required this.wide,
+    required this.active,
+    required this.expanded,
+    required this.activeKey,
+    required this.favKeys,
+    required this.onHoverEnter,
+    required this.onHoverExit,
+    required this.onPress,
+    required this.onSelectSub,
+    required this.onToggleFav,
+  });
+
+  final SidebarSection sec;
+  final bool wide;
+  final bool active;
+  final bool expanded;
+  final String activeKey;
+  final List<String> favKeys;
+  final ValueChanged<BuildContext> onHoverEnter;
+  final VoidCallback onHoverExit;
+  final ValueChanged<BuildContext> onPress;
+  final ValueChanged<String> onSelectSub;
+  final ValueChanged<String> onToggleFav;
+
+  @override
+  State<_RailRow> createState() => _RailRowState();
+}
+
+class _RailRowState extends State<_RailRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final hasSub = widget.sec.subItems.isNotEmpty;
+    final hot = widget.active || _hovered || (widget.expanded && !widget.wide);
+    final pillBg = hot
+        ? t.accent
+        : widget.wide
+            ? Colors.transparent
+            : t.sheet;
+    final fg = hot ? t.accentInk : t.ink2;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Builder(
+            builder: (itemCtx) => MouseRegion(
+              onEnter: (_) {
+                setState(() => _hovered = true);
+                widget.onHoverEnter(itemCtx);
+              },
+              onExit: (_) {
+                setState(() => _hovered = false);
+                widget.onHoverExit();
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (widget.active && !widget.wide)
+                      Positioned(
+                        top: -5,
+                        bottom: -5,
+                        right: Directionality.of(context) == TextDirection.rtl ? 0 : -22,
+                        left: Directionality.of(context) == TextDirection.rtl ? -22 : 0,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: t.stage,
+                            borderRadius: BorderRadius.horizontal(
+                              right: Directionality.of(context) == TextDirection.rtl ? const Radius.circular(999) : Radius.zero,
+                              left: Directionality.of(context) == TextDirection.rtl ? Radius.zero : const Radius.circular(999),
+                            ),
+                          ),
+                        ),
+                      ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => widget.onPress(itemCtx),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        height: 52,
+                        width: widget.wide ? double.infinity : 52,
+                        padding: widget.wide ? const EdgeInsets.only(left: 16) : EdgeInsets.zero,
+                        decoration: BoxDecoration(
+                          color: pillBg,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: widget.wide ? MainAxisAlignment.start : MainAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: 52,
+                              height: 52,
+                              child: Icon(widget.sec.icon, size: 22, color: fg),
+                            ),
+                            if (widget.wide) ...[
+                              Expanded(
+                                child: Text(
+                                  widget.sec.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: fg,
+                                    fontWeight: widget.active ? FontWeight.w800 : FontWeight.w600,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                              if (!hasSub && widget.sec.id != 'dashboard')
+                                _StarPinButton(
+                                  starred: widget.favKeys.contains(widget.sec.id),
+                                  onTap: () => widget.onToggleFav(widget.sec.id),
+                                  color: fg,
+                                ),
+                              if (hasSub)
+                                AnimatedRotation(
+                                  turns: widget.expanded ? 0.5 : 0.0,
+                                  duration: const Duration(milliseconds: 200),
+                                  child: Icon(LucideIcons.chevronDown, size: 16, color: fg),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (widget.wide && hasSub && widget.expanded)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 4),
+              child: Container(
+                margin: const EdgeInsetsDirectional.only(start: 24),
+                padding: const EdgeInsetsDirectional.only(start: 12),
+                decoration: BoxDecoration(
+                  border: BorderDirectional(start: BorderSide(color: t.rule, width: 2)),
+                ),
+                child: Column(
+                  children: widget.sec.subItems.map((sub) {
+                    return _SubItemTile(
+                      sub: sub,
+                      active: widget.activeKey == sub.key,
+                      starred: widget.favKeys.contains(sub.key),
+                      showStar: widget.sec.id != 'favorites',
+                      onTap: () => widget.onSelectSub(sub.key),
+                      onToggleFav: () => widget.onToggleFav(sub.key),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubItemTile extends StatefulWidget {
+  const _SubItemTile({
+    required this.sub,
+    required this.active,
+    required this.starred,
+    required this.showStar,
+    required this.onTap,
+    required this.onToggleFav,
+  });
+
+  final SidebarSubItem sub;
+  final bool active;
+  final bool starred;
+  final bool showStar;
+  final VoidCallback onTap;
+  final VoidCallback onToggleFav;
+
+  @override
+  State<_SubItemTile> createState() => _SubItemTileState();
+}
+
+class _SubItemTileState extends State<_SubItemTile> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final bg = widget.active
+        ? t.accent
+        : _hovered
+            ? t.sheet
+            : Colors.transparent;
+    final fg = widget.active
+        ? t.accentInk
+        : _hovered
+            ? t.ink
+            : t.ink2;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            constraints: const BoxConstraints(minHeight: 46),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.sub.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: 14.5,
+                      fontWeight: widget.active ? FontWeight.w800 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (widget.showStar)
+                  _StarPinButton(
+                    starred: widget.starred,
+                    onTap: widget.onToggleFav,
+                    color: fg,
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
