@@ -72,10 +72,18 @@ class _DumbbellDesktopAppState extends ConsumerState<DumbbellDesktopApp> {
       final savedGym = (await db.getState('gym_name')) ?? 'Dumbbell Gym';
       final savedBrand = (await db.getState('brand_color')) ?? '#FFD400';
       final savedBranchUuid = await db.getState('device_branch_uuid');
+      final savedLogoUrl = await db.getState('gym_logo_url');
+      final savedLogoPath = await db.getState('gym_logo_path');
 
       ref.read(desktopModeProvider.notifier).state = savedMode;
       ref.read(gymNameProvider.notifier).state = savedGym;
       ref.read(brandHexProvider.notifier).state = savedBrand;
+      ref.read(gymLogoUrlProvider.notifier).state =
+          (savedLogoUrl != null && savedLogoUrl.isNotEmpty) ? savedLogoUrl : null;
+      ref.read(gymLogoPathProvider.notifier).state =
+          (savedLogoPath != null && savedLogoPath.isNotEmpty && File(savedLogoPath).existsSync())
+              ? savedLogoPath
+              : null;
       ref.read(deviceBranchUuidProvider.notifier).state =
           (savedBranchUuid != null && savedBranchUuid.isNotEmpty) ? savedBranchUuid : null;
 
@@ -150,6 +158,7 @@ class _DumbbellDesktopAppState extends ConsumerState<DumbbellDesktopApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
       themeMode: themeMode,
+      themeAnimationDuration: Duration.zero,
       theme: DumbbellTheme.build(brightness: Brightness.light, accentColor: accent),
       darkTheme: DumbbellTheme.build(brightness: Brightness.dark, accentColor: accent),
       home: home,

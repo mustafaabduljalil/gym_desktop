@@ -90,6 +90,8 @@ jobs:
       - name: Generate macOS runner if missing
         run: |
           if [ ! -f macos/Podfile ]; then flutter create --platforms=macos --project-name dumbbell_desktop .; fi
+          python3 -m pip install pillow || pip3 install pillow
+          python3 tools/make_icon.py --macos
           for ent in macos/Runner/Release.entitlements macos/Runner/DebugProfile.entitlements; do
             if [ -f "$ent" ]; then
               /usr/libexec/PlistBuddy -c "Set :com.apple.security.app-sandbox false" "$ent" 2>/dev/null || \

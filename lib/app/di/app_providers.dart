@@ -57,6 +57,8 @@ final themeModeProvider = StateProvider<ThemeMode>((_) => ThemeMode.light);
 final sidebarModeProvider = StateProvider<String>((_) => 'collapsed');
 final brandHexProvider = StateProvider<String>((_) => '#FFD400');
 final gymNameProvider = StateProvider<String>((_) => 'Dumbbell Gym');
+final gymLogoUrlProvider = StateProvider<String?>((_) => null);
+final gymLogoPathProvider = StateProvider<String?>((_) => null);
 final desktopModeProvider = StateProvider<String>((_) => 'sync');
 final isActivatedProvider = StateProvider<bool>((_) => false);
 final currentUserProvider = StateProvider<Map<String, Object?>?>((_) => null);

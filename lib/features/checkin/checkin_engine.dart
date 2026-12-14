@@ -161,16 +161,38 @@ class CheckInEngine {
       );
     }
 
-    // 6. Daily check-in limit (<= 2/day)
+    // 6. Daily check-in limit (per branch, default 1/day)
+    final targetBranchUuid = (membership['branch_uuid'] ?? '').toString().isNotEmpty
+        ? membership['branch_uuid'].toString()
+        : ((await db.getState('device_branch_uuid')) ?? '');
+    var dailyLimit = 1;
+    final bRows = targetBranchUuid.isNotEmpty
+        ? await db.db.query(
+            'branches',
+            columns: ['daily_checkin_limit'],
+            where: 'sync_uuid = ?',
+            whereArgs: [targetBranchUuid],
+            limit: 1,
+          )
+        : await db.db.query(
+            'branches',
+            columns: ['daily_checkin_limit'],
+            orderBy: 'is_active DESC, id ASC',
+            limit: 1,
+          );
+    if (bRows.isNotEmpty) {
+      dailyLimit = ((bRows.first['daily_checkin_limit'] as num?)?.toInt() ?? 1).clamp(1, 100);
+    }
+
     final todayCountRows = await db.db.rawQuery(
       'SELECT COUNT(*) AS cnt FROM check_ins WHERE membership_uuid = ? AND substr(check_in_time, 1, 10) = ?',
       [membership['sync_uuid'], today],
     );
     final todayCount = (todayCountRows.first['cnt'] as num?)?.toInt() ?? 0;
-    if (todayCount >= 2) {
+    if (todayCount >= dailyLimit) {
       return CheckInOutcome(
         verdict: CheckInVerdict.limitExceeded,
-        title: 'تجاوز الحد اليومي للدخول ($todayCount مرات اليوم)',
+        title: 'تجاوز الحد اليومي للدخول ($todayCount / $dailyLimit اليوم)',
         subtitle: '$memberName ($memberCode) — تنبيه أمني للاستقبال.',
         memberName: memberName,
         memberCode: memberCode,

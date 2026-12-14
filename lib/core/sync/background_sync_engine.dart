@@ -11,6 +11,8 @@ import 'package:dumbbell_desktop/core/security/secure_vault.dart';
 import 'package:dumbbell_desktop/core/sync/reverb_ws_client.dart';
 import 'package:dumbbell_desktop/core/sync/sync_applier.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 enum SyncConnectionState { standalone, onlineSynced, syncing, offline, error }
 
@@ -167,6 +169,10 @@ class BackgroundSyncEngine {
       if (tenant['brand_color'] != null) {
         await db.setState('brand_color', tenant['brand_color'].toString());
       }
+      final tenantLogo = (tenant['logo_url'] ?? '').toString().trim();
+      if (tenantLogo.isNotEmpty) {
+        await _cacheGymLogo(tenantLogo);
+      }
 
       onProgress?.call('جاري تهيئة بيانات الجيم...');
       onProgressDetail?.call(0.10, 'جاري تحميل وتجهيز بيانات الجيم...');
@@ -205,6 +211,14 @@ class BackgroundSyncEngine {
     final statusBranchUuid = (statusData?['branch_uuid'] ?? '').toString();
     if (statusBranchUuid.isNotEmpty) {
       await db.setState('device_branch_uuid', statusBranchUuid);
+    }
+    final statusLogo = (statusData?['logo_url'] ?? '').toString().trim();
+    if (statusLogo.isNotEmpty) {
+      await _cacheGymLogo(statusLogo);
+    }
+    final statusBrand = (statusData?['brand_color'] ?? '').toString().trim();
+    if (statusBrand.isNotEmpty) {
+      await db.setState('brand_color', statusBrand);
     }
 
     final totalSteps = _snapshotOrder.length;
@@ -248,6 +262,23 @@ class BackgroundSyncEngine {
     await db.setState('last_synced_at', DateTime.now().toUtc().toIso8601String());
     await pullDeltaChanges();
     onProgressDetail?.call(1.0, 'اكتمل التجهيز بنجاح');
+  }
+
+  Future<void> _cacheGymLogo(String url) async {
+    try {
+      await db.setState('gym_logo_url', url);
+      final resp = await dio.get<List<int>>(
+        url,
+        options: Options(responseType: ResponseType.bytes, receiveTimeout: const Duration(seconds: 8)),
+      );
+      final bytes = resp.data;
+      if (bytes != null && bytes.isNotEmpty) {
+        final dir = await getApplicationSupportDirectory();
+        final file = File(p.join(dir.path, 'gym_logo.img'));
+        await file.writeAsBytes(bytes, flush: true);
+        await db.setState('gym_logo_path', file.path);
+      }
+    } catch (_) {}
   }
 
   /// Launch all non-blocking background workers safely.

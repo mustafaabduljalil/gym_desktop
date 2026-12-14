@@ -70,12 +70,25 @@ void main() {
 
     final first = await engine.checkInByInput(code);
     expect(first.verdict, CheckInVerdict.allowedWithDebt); // 400 remaining, inside trial
-    await engine.checkInByInput(code);
-    final third = await engine.checkInByInput(code);
-    expect(third.verdict, CheckInVerdict.limitExceeded);
+    final secondBlocked = await engine.checkInByInput(code);
+    expect(secondBlocked.verdict, CheckInVerdict.limitExceeded); // default daily_checkin_limit = 1
 
-    final cnt = await db.db.rawQuery('SELECT COUNT(*) c FROM check_ins');
-    expect(cnt.first['c'], 2);
+    final cnt1 = await db.db.rawQuery('SELECT COUNT(*) c FROM check_ins');
+    expect(cnt1.first['c'], 1);
+
+    // Raise branch limit to 2 and verify 2nd check-in succeeds while 3rd is blocked
+    final repo = GymRepository(db: db, vault: vault);
+    final membershipRow = (await db.db.query('memberships', limit: 1)).first;
+    final rawBranch = (membershipRow['branch_uuid'] ?? '').toString();
+    final bUuid = rawBranch.isNotEmpty ? rawBranch : 'branch-1';
+    await repo.saveBranch(uuid: bUuid, name: 'Main Branch', dailyCheckinLimit: 2);
+    final secondAllowed = await engine.checkInByInput(code);
+    expect(secondAllowed.verdict, CheckInVerdict.allowedWithDebt);
+    final thirdBlocked = await engine.checkInByInput(code);
+    expect(thirdBlocked.verdict, CheckInVerdict.limitExceeded);
+
+    final cnt2 = await db.db.rawQuery('SELECT COUNT(*) c FROM check_ins');
+    expect(cnt2.first['c'], 2);
   });
 
   test('applier is idempotent and append-only rows are never overwritten', () async {

@@ -154,17 +154,25 @@ class DumbbellTheme {
     return const Color(0xFFFFD400);
   }
 
+  static final Map<String, ThemeData> _themeCache = {};
+  static TextTheme? _cairoLightCache;
+  static TextTheme? _cairoDarkCache;
+  static final TextStyle _barlowBase = GoogleFonts.barlowCondensed(
+    fontWeight: FontWeight.w800,
+    height: 1.05,
+  );
+  static final TextStyle _cairoBold13 = GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 13);
+  static final TextStyle _cairoSemi13 = GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 13);
+
   static TextStyle scoreStyle(
     BuildContext context, {
     double fontSize = 28,
     Color? color,
   }) {
     final t = context.tokens;
-    return GoogleFonts.barlowCondensed(
+    return _barlowBase.copyWith(
       fontSize: fontSize,
-      fontWeight: FontWeight.w800,
       color: color ?? t.ink,
-      height: 1.05,
     );
   }
 
@@ -172,16 +180,20 @@ class DumbbellTheme {
     required Brightness brightness,
     Color accentColor = const Color(0xFFFFD400),
   }) {
+    final key = '${brightness.name}:${accentColor.toARGB32()}';
+    final cached = _themeCache[key];
+    if (cached != null) return cached;
+
     final isDark = brightness == Brightness.dark;
     final tokens = isDark
         ? DumbbellTokens.dark(accent: accentColor)
         : DumbbellTokens.light(accent: accentColor);
 
-    final baseText = GoogleFonts.cairoTextTheme(
-      isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme,
-    ).apply(bodyColor: tokens.ink, displayColor: tokens.ink);
+    final baseText = isDark
+        ? (_cairoDarkCache ??= GoogleFonts.cairoTextTheme(ThemeData.dark().textTheme).apply(bodyColor: tokens.ink, displayColor: tokens.ink))
+        : (_cairoLightCache ??= GoogleFonts.cairoTextTheme(ThemeData.light().textTheme).apply(bodyColor: tokens.ink, displayColor: tokens.ink));
 
-    return ThemeData(
+    final theme = ThemeData(
       useMaterial3: true,
       brightness: brightness,
       scaffoldBackgroundColor: tokens.backdrop,
@@ -234,7 +246,7 @@ class DumbbellTheme {
         style: FilledButton.styleFrom(
           backgroundColor: tokens.accent,
           foregroundColor: tokens.accentInk,
-          textStyle: GoogleFonts.cairo(fontWeight: FontWeight.w800, fontSize: 13),
+          textStyle: _cairoBold13,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         ),
@@ -244,7 +256,7 @@ class DumbbellTheme {
           foregroundColor: tokens.ink,
           backgroundColor: tokens.paper,
           side: BorderSide(color: tokens.rule),
-          textStyle: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 13),
+          textStyle: _cairoSemi13,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         ),
@@ -252,7 +264,7 @@ class DumbbellTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: tokens.ink2,
-          textStyle: GoogleFonts.cairo(fontWeight: FontWeight.w700, fontSize: 13),
+          textStyle: _cairoSemi13,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         ),
       ),
@@ -313,6 +325,8 @@ class DumbbellTheme {
       ),
       extensions: [tokens],
     );
+    _themeCache[key] = theme;
+    return theme;
   }
 }
 

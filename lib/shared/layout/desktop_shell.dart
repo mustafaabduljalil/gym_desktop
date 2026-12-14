@@ -270,10 +270,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       backgroundColor: t.paper,
       body: Row(
         children: [
-          DumbbellSidebar(
-            sections: sections,
-            activeKey: found ? _activeKey : 'dashboard',
-            onSelectKey: (k) => setState(() => _activeKey = k),
+          RepaintBoundary(
+            child: DumbbellSidebar(
+              sections: sections,
+              activeKey: found ? _activeKey : 'dashboard',
+              onSelectKey: (k) => setState(() => _activeKey = k),
+            ),
           ),
 
           // Main Content Stage (Exact Web rounded-[36px] bg-stage)
@@ -434,7 +436,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                       ],
                     ),
                   ),
-                  Expanded(child: activePage),
+                  Expanded(child: RepaintBoundary(child: activePage)),
                 ],
               ),
             ),

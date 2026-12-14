@@ -93,6 +93,13 @@ class LocalDatabase {
               "ALTER TABLE memberships ADD COLUMN membership_type TEXT NOT NULL DEFAULT 'mix';",
             );
           }
+          final branchCols = await database.rawQuery('PRAGMA table_info(branches)');
+          final hasDailyLimit = branchCols.any((c) => c['name'] == 'daily_checkin_limit');
+          if (!hasDailyLimit) {
+            await database.execute(
+              'ALTER TABLE branches ADD COLUMN daily_checkin_limit INTEGER NOT NULL DEFAULT 1;',
+            );
+          }
           await _createPhase3HrTables(database);
           await _createPhase4Tables(database);
           await _createActivityLogTable(database);
@@ -296,6 +303,7 @@ class LocalDatabase {
         address TEXT,
         phone TEXT,
         capacity INTEGER NOT NULL DEFAULT 140,
+        daily_checkin_limit INTEGER NOT NULL DEFAULT 1,
         is_active INTEGER NOT NULL DEFAULT 1,
         created_at TEXT,
         updated_at TEXT

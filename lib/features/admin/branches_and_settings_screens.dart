@@ -44,6 +44,7 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
     final addrCtrl = TextEditingController(text: (existing?['address'] ?? '').toString());
     final phoneCtrl = TextEditingController(text: (existing?['phone'] ?? '').toString());
     final capCtrl = TextEditingController(text: (existing?['capacity'] ?? 140).toString());
+    final limitCtrl = TextEditingController(text: (existing?['daily_checkin_limit'] ?? 1).toString());
     var isActive = existing == null || (existing['is_active'] as num?)?.toInt() != 0;
 
     await showDialog<void>(
@@ -64,6 +65,12 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
                     const SizedBox(width: 10),
                     Expanded(child: TextField(controller: capCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعة الاستيعابية'))),
                   ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: limitCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'الحد الأقصى للحضور اليومي للعميل (افتراضي: 1)'),
                 ),
                 const SizedBox(height: 10),
                 TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'الهاتف')),
@@ -91,6 +98,7 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
                       address: addrCtrl.text,
                       phone: phoneCtrl.text,
                       capacity: int.tryParse(capCtrl.text) ?? 140,
+                      dailyCheckinLimit: (int.tryParse(limitCtrl.text) ?? 1).clamp(1, 100),
                       isActive: isActive,
                     );
                 if (ctx.mounted) Navigator.pop(ctx);
@@ -190,8 +198,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _whatsappCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
+  final _dailyLimitCtrl = TextEditingController(text: '1');
   final List<_WorkingHourRow> _hoursRows = [];
 
+  String? _activeBranchUuid;
+  String? _activeBranchName;
   String _floorStyle = 'dial';
   bool _loading = true;
   bool _saving = false;
@@ -209,6 +220,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _whatsappCtrl.dispose();
     _emailCtrl.dispose();
     _addressCtrl.dispose();
+    _dailyLimitCtrl.dispose();
     for (final r in _hoursRows) {
       r.dispose();
     }
@@ -216,8 +228,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _load() async {
-    final s = await ref.read(gymRepositoryProvider).getSettings();
+    final repo = ref.read(gymRepositoryProvider);
+    final s = await repo.getSettings();
+    final activeBranch = await repo.getActiveBranch();
     if (!mounted) return;
+    if (activeBranch != null) {
+      _activeBranchUuid = activeBranch['sync_uuid']?.toString();
+      _activeBranchName = activeBranch['name']?.toString();
+      _dailyLimitCtrl.text = ((activeBranch['daily_checkin_limit'] as num?)?.toInt() ?? 1).clamp(1, 100).toString();
+    }
     if (s != null) {
       _brandCtrl.text = (s['brand_color'] ?? '#FFD400').toString();
       _floorStyle = (s['floor_display_style'] ?? 'dial').toString();
@@ -282,6 +301,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           contactInfo: contactJson,
           workingHours: hoursJson,
         );
+    if (_activeBranchUuid != null && _activeBranchUuid!.isNotEmpty) {
+      final limit = (int.tryParse(_dailyLimitCtrl.text) ?? 1).clamp(1, 100);
+      await ref.read(gymRepositoryProvider).updateBranchDailyCheckinLimit(_activeBranchUuid!, limit);
+    }
     ref.read(brandHexProvider.notifier).state = brand;
     if (mounted) {
       setState(() => _saving = false);
@@ -449,6 +472,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   );
                 }),
                 const SizedBox(height: 14),
+                if (_activeBranchUuid != null) ...[
+                  TextField(
+                    controller: _dailyLimitCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'الحد الأقصى للحضور اليومي للعميل (${_activeBranchName ?? 'الفرع'})',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: FilledButton.icon(

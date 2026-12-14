@@ -186,7 +186,10 @@ class SyncApplier {
         }
         if (missingParent) continue;
 
-        await txn.insert(table, row, conflictAlgorithm: ConflictAlgorithm.replace);
+        final conflictAlgo = _appendOnlyEntities.contains(entityType)
+            ? ConflictAlgorithm.ignore
+            : ConflictAlgorithm.replace;
+        await txn.insert(table, row, conflictAlgorithm: conflictAlgo);
         affectedTables.add(table);
       }
     });
@@ -323,10 +326,30 @@ class SyncApplier {
       }
 
       if (existing != null) {
+        final localVersion = (existing['sync_version'] as num?)?.toInt() ?? 1;
+        final incomingVersion = (row['sync_version'] as num?)?.toInt() ?? 1;
+        if (incomingVersion < localVersion && originNode != 'cloud-reconcile') {
+          await _markApplied(txn, idempotencyKey, originNode);
+          return 'stale_skipped';
+        }
+        final pendingOutbox = await txn.query(
+          'sync_outbox',
+          columns: ['id'],
+          where: "entity_type = ? AND entity_uuid = ? AND status = 'pending'",
+          whereArgs: [entityType, entityUuid],
+          limit: 1,
+        );
+        if (pendingOutbox.isNotEmpty && incomingVersion <= localVersion && originNode != 'cloud-reconcile') {
+          await _markApplied(txn, idempotencyKey, originNode);
+          return 'deferred_local_pending';
+        }
         row.remove('created_at');
         await txn.update(table, row, where: 'sync_uuid = ?', whereArgs: [entityUuid]);
       } else {
-        await txn.insert(table, row, conflictAlgorithm: ConflictAlgorithm.replace);
+        final conflictAlgo = _appendOnlyEntities.contains(entityType)
+            ? ConflictAlgorithm.ignore
+            : ConflictAlgorithm.replace;
+        await txn.insert(table, row, conflictAlgorithm: conflictAlgo);
       }
 
       // Domain reconciliation: recalculate membership paid/remaining or sessions_used

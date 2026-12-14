@@ -17,23 +17,24 @@ class GymRepository {
   Future<Map<String, dynamic>> getDashboardMetrics() async {
     final now = DateTime.now();
     final today = now.toIso8601String().substring(0, 10);
+    final tomorrow = now.add(const Duration(days: 1)).toIso8601String().substring(0, 10);
     final in7Days = now.add(const Duration(days: 7)).toIso8601String().substring(0, 10);
 
     final checkins = await db.db.rawQuery(
-      'SELECT COUNT(*) AS cnt FROM check_ins WHERE substr(check_in_time, 1, 10) = ?',
-      [today],
+      'SELECT COUNT(*) AS cnt FROM check_ins WHERE check_in_time >= ? AND check_in_time < ?',
+      [today, tomorrow],
     );
     final activeMembers = await db.db.rawQuery(
       "SELECT COUNT(DISTINCT client_uuid) AS cnt FROM memberships WHERE status = 'active' AND adjusted_end_date >= ?",
       [today],
     );
     final revenue = await db.db.rawQuery(
-      "SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE substr(transaction_date, 1, 10) = ? AND amount > 0",
-      [today],
+      'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE transaction_date >= ? AND transaction_date < ? AND amount > 0',
+      [today, tomorrow],
     );
     final expenses = await db.db.rawQuery(
-      "SELECT COALESCE(SUM(ABS(amount)), 0) AS total FROM transactions WHERE substr(transaction_date, 1, 10) = ? AND amount < 0",
-      [today],
+      'SELECT COALESCE(SUM(ABS(amount)), 0) AS total FROM transactions WHERE transaction_date >= ? AND transaction_date < ? AND amount < 0',
+      [today, tomorrow],
     );
     final capRow = await db.db.rawQuery(
       'SELECT COALESCE(SUM(capacity), 140) AS cap FROM branches WHERE is_active = 1',
@@ -44,7 +45,7 @@ class GymRepository {
       LEFT JOIN clients c ON c.sync_uuid = ci.client_uuid
       LEFT JOIN memberships m ON m.sync_uuid = ci.membership_uuid
       ORDER BY ci.check_in_time DESC
-      LIMIT 25
+      LIMIT 5
     ''');
     final expiringSoon = await db.db.rawQuery('''
       SELECT m.sync_uuid, m.code, m.adjusted_end_date, c.full_name, c.phone, c.code AS client_code, p.name AS plan_name
@@ -2129,6 +2130,32 @@ class GymRepository {
   Future<List<Map<String, Object?>>> listAllBranches() =>
       db.db.query('branches', orderBy: 'is_active DESC, name ASC');
 
+  Future<Map<String, Object?>?> getActiveBranch() async {
+    final activeUuid = await _activeBranchScopeUuid();
+    if (activeUuid != null && activeUuid.isNotEmpty) {
+      final rows = await db.db.query('branches', where: 'sync_uuid = ?', whereArgs: [activeUuid], limit: 1);
+      if (rows.isNotEmpty) return rows.first;
+    }
+    final rows = await db.db.query('branches', orderBy: 'is_active DESC, id ASC', limit: 1);
+    return rows.isNotEmpty ? rows.first : null;
+  }
+
+  Future<void> updateBranchDailyCheckinLimit(String branchUuid, int limit) async {
+    final rows = await db.db.query('branches', where: 'sync_uuid = ?', whereArgs: [branchUuid], limit: 1);
+    if (rows.isEmpty) return;
+    final b = rows.first;
+    await saveBranch(
+      uuid: branchUuid,
+      name: (b['name'] ?? '').toString(),
+      code: b['code']?.toString(),
+      address: b['address']?.toString(),
+      phone: b['phone']?.toString(),
+      capacity: (b['capacity'] as num?)?.toInt() ?? 140,
+      dailyCheckinLimit: limit.clamp(1, 100),
+      isActive: ((b['is_active'] as num?)?.toInt() ?? 1) != 0,
+    );
+  }
+
   Future<void> saveBranch({
     String? uuid,
     required String name,
@@ -2136,6 +2163,7 @@ class GymRepository {
     String? address,
     String? phone,
     int capacity = 140,
+    int dailyCheckinLimit = 1,
     bool isActive = true,
   }) async {
     final nowIso = DateTime.now().toIso8601String();
@@ -2144,6 +2172,7 @@ class GymRepository {
     final origin = (await vault.readDeviceUuid()) ?? 'desktop-local';
     final isNew = uuid == null || uuid.isEmpty;
     final targetUuid = isNew ? _uuid.v4() : uuid;
+    var shouldInsert = isNew;
     var version = 1;
     var createdAt = nowIso;
     if (!isNew) {
@@ -2151,6 +2180,8 @@ class GymRepository {
       if (ex.isNotEmpty) {
         version = ((ex.first['sync_version'] as num?)?.toInt() ?? 1) + 1;
         createdAt = (ex.first['created_at'] ?? nowIso).toString();
+      } else {
+        shouldInsert = true;
       }
     }
     final cleanCode = (code != null && code.trim().isNotEmpty) ? code.trim() : 'BR-${_randomCode(4)}';
@@ -2162,11 +2193,12 @@ class GymRepository {
         'address': address?.trim().isNotEmpty == true ? address!.trim() : null,
         'phone': phone?.trim().isNotEmpty == true ? phone!.trim() : null,
         'capacity': capacity,
+        'daily_checkin_limit': dailyCheckinLimit.clamp(1, 100),
         'is_active': isActive ? 1 : 0,
         'sync_version': version,
         'updated_at': nowIso,
       };
-      if (isNew) {
+      if (shouldInsert) {
         await txn.insert('branches', {'sync_uuid': targetUuid, 'created_at': createdAt, ...data});
       } else {
         await txn.update('branches', data, where: 'sync_uuid = ?', whereArgs: [targetUuid]);
@@ -2186,6 +2218,7 @@ class GymRepository {
               'address': address?.trim().isNotEmpty == true ? address!.trim() : null,
               'phone': phone?.trim().isNotEmpty == true ? phone!.trim() : null,
               'capacity': capacity,
+              'daily_checkin_limit': dailyCheckinLimit.clamp(1, 100),
               'is_active': isActive,
             },
             'foreign_uuids': <String, dynamic>{},

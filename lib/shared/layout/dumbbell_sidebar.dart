@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:flutter/material.dart';
@@ -245,6 +246,35 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
     Overlay.of(context).insert(_flyoutEntry!);
   }
 
+  Widget _buildBrandLogo(String gymName, String? logoPath, String? logoUrl, DumbbellTokens t) {
+    Widget fallbackAsset() => Image.asset(
+          'assets/images/logo.png',
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Center(
+            child: Text(
+              gymName.trim().isNotEmpty ? gymName.trim().substring(0, 1).toUpperCase() : 'D',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 22, color: t.accentInk),
+            ),
+          ),
+        );
+
+    if (logoPath != null && logoPath.isNotEmpty && File(logoPath).existsSync()) {
+      return Image.file(
+        File(logoPath),
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallbackAsset(),
+      );
+    }
+    if (logoUrl != null && logoUrl.isNotEmpty) {
+      return Image.network(
+        logoUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallbackAsset(),
+      );
+    }
+    return fallbackAsset();
+  }
+
   List<SidebarSection> _buildRenderSections() {
     final favEntries = <SidebarSubItem>[];
     for (final k in _favKeys) {
@@ -272,6 +302,8 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final gymName = ref.watch(gymNameProvider);
+    final gymLogoPath = ref.watch(gymLogoPathProvider);
+    final gymLogoUrl = ref.watch(gymLogoUrlProvider);
     final mode = ref.watch(desktopModeProvider);
     final currentUser = ref.watch(currentUserProvider);
     final sidebarMode = _currentMode();
@@ -309,16 +341,7 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                       border: Border.all(color: t.rule.withValues(alpha: 0.4)),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: Image.asset(
-                      'assets/images/logo.png',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Center(
-                        child: Text(
-                          gymName.trim().isNotEmpty ? gymName.trim().substring(0, 1).toUpperCase() : 'D',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 22, color: t.accentInk),
-                        ),
-                      ),
-                    ),
+                    child: _buildBrandLogo(gymName, gymLogoPath, gymLogoUrl, t),
                   ),
                   if (wide) ...[
                     const SizedBox(width: 12),
@@ -545,8 +568,7 @@ class _RailRowState extends State<_RailRow> {
                     InkWell(
                       borderRadius: BorderRadius.circular(999),
                       onTap: () => widget.onPress(itemCtx),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
+                      child: Container(
                         height: 52,
                         width: widget.wide ? double.infinity : 52,
                         padding: widget.wide ? const EdgeInsets.only(left: 16) : EdgeInsets.zero,
@@ -672,8 +694,7 @@ class _SubItemTileState extends State<_SubItemTile> {
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+          child: Container(
             constraints: const BoxConstraints(minHeight: 46),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
