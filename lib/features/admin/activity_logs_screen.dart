@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/shared/widgets/pagination_bar.dart';
+import 'package:dumbbell_desktop/shared/widgets/ds_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -117,7 +118,7 @@ class _ActivityLogsScreenState extends ConsumerState<ActivityLogsScreen> {
                               ? t.danger
                               : (act == 'login' ? t.success : t.ink2);
                           return DataRow(cells: [
-                            DataCell(Text((r['created_at'] ?? '').toString().replaceFirst('T', ' ').substring(0, 16))),
+                            DataCell(Text(fmtShortDateTime(r['created_at']))),
                             DataCell(Text((r['user_name'] ?? 'النظام').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
                             DataCell(Text(act, style: TextStyle(color: color, fontWeight: FontWeight.w700))),
                             DataCell(Text((r['description'] ?? '').toString())),

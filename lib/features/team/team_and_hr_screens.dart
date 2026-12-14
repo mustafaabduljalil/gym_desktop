@@ -316,8 +316,8 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
                           final out = r['check_out']?.toString();
                           return DataRow(cells: [
                             DataCell(Text((r['user_name'] ?? '—').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
-                            DataCell(Text((r['check_in'] ?? '—').toString().replaceFirst('T', ' ').substring(0, 16))),
-                            DataCell(Text(out != null ? out.replaceFirst('T', ' ').substring(0, 16) : '—')),
+                            DataCell(Text(fmtShortDateTime(r['check_in']))),
+                            DataCell(Text(out != null ? fmtShortDateTime(out) : '—')),
                             DataCell(Text((r['status'] ?? 'present').toString())),
                             DataCell(out == null
                                 ? TableActionButton(

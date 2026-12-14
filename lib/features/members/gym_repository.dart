@@ -248,7 +248,7 @@ class GymRepository {
       FROM transactions t
       LEFT JOIN clients c ON c.sync_uuid = t.client_uuid
       $whereSql
-      ORDER BY t.transaction_date DESC
+      ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
       LIMIT ? OFFSET ?
     ''', args);
   }
@@ -1131,7 +1131,7 @@ class GymRepository {
     final txs = await db.db.rawQuery('''
       SELECT t.* FROM transactions t
       WHERE t.client_uuid = ?
-      ORDER BY t.transaction_date DESC
+      ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
       LIMIT 40
     ''', [clientUuid]);
     return {

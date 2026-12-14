@@ -202,16 +202,6 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
                   prefixIcon: Icon(LucideIcons.building2, size: 18),
                 ),
               ),
-              const SizedBox(height: 12),
-
-              TextField(
-                controller: _cloudUrlCtrl,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(
-                  labelText: 'رابط سيرفر Dumbbell السحابي',
-                  prefixIcon: Icon(LucideIcons.globe, size: 18),
-                ),
-              ),
 
               if (_error != null) ...[
                 const SizedBox(height: 14),

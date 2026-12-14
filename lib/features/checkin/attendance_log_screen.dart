@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/shared/widgets/pagination_bar.dart';
+import 'package:dumbbell_desktop/shared/widgets/ds_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -115,7 +116,7 @@ class _AttendanceLogScreenState extends ConsumerState<AttendanceLogScreen> {
                         ],
                         rows: _rows.map((r) {
                           return DataRow(cells: [
-                            DataCell(Text((r['check_in_time'] ?? '').toString().replaceFirst('T', ' ').substring(0, 16))),
+                            DataCell(Text(fmtShortDateTime(r['check_in_time']))),
                             DataCell(Text((r['full_name'] ?? '—').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
                             DataCell(Text((r['client_code'] ?? '—').toString(), style: const TextStyle(fontFamily: 'monospace'))),
                             DataCell(Text((r['membership_code'] ?? '—').toString())),

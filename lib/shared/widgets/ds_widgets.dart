@@ -3,6 +3,13 @@ import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+/// Safely formats an ISO date or datetime string up to 16 chars (`YYYY-MM-DD HH:mm`) without throwing RangeError.
+String fmtShortDateTime(Object? raw) {
+  final s = (raw ?? '').toString().replaceFirst('T', ' ').trim();
+  if (s.isEmpty) return '—';
+  return s.length > 16 ? s.substring(0, 16) : s;
+}
+
 /// Exact Dumbbell Web Design System Panel (`rounded-[24px]`, `bg-sheet`, subtle hairline).
 class DumbbellPanel extends StatelessWidget {
   const DumbbellPanel({

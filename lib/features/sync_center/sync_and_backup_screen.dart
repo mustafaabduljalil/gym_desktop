@@ -3,6 +3,7 @@ import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/shared/widgets/table_action_button.dart';
 import 'package:dumbbell_desktop/core/backup/encrypted_backup_engine.dart';
 import 'package:dumbbell_desktop/core/sync/background_sync_engine.dart';
+import 'package:dumbbell_desktop/shared/widgets/ds_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -170,7 +171,7 @@ class _SyncAndBackupScreenState extends ConsumerState<SyncAndBackupScreen> {
                     ],
                     rows: _backups.map((b) => DataRow(cells: [
                       DataCell(Text(b.filename, style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
-                      DataCell(Text(b.createdAt.replaceFirst('T', ' ').substring(0, 16))),
+                      DataCell(Text(fmtShortDateTime(b.createdAt))),
                       DataCell(Text('${(b.sizeBytes / 1024).toStringAsFixed(1)} KB')),
                       DataCell(Text(b.secondaryCopied ? '✅ محفوظة' : '—')),
                       DataCell(

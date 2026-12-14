@@ -203,7 +203,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           final amt = (tx['amount'] as num?)?.toDouble() ?? 0.0;
                           final pm = (tx['payment_method'] as num?)?.toInt() ?? 1;
                           return DataRow(cells: [
-                            DataCell(Text((tx['transaction_date'] ?? '').toString().replaceFirst('T', ' ').substring(0, 16))),
+                            DataCell(Text(fmtShortDateTime(tx['transaction_date']))),
                             DataCell(StatusPill(status: (tx['type'] ?? '').toString())),
                             DataCell(PaymentMethodBadge(method: pm)),
                             DataCell(Text((tx['client_name'] ?? '—').toString())),
