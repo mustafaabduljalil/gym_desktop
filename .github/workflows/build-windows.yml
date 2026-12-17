@@ -57,7 +57,7 @@ jobs:
         run: |
           flutter build windows --release --obfuscate --split-debug-info=build\symbols `
             --dart-define=DUMBBELL_LICENSE_PUBLIC_KEY=$env:PUBKEY `
-            --dart-define=DUMBBELL_CLOUD_URL=https://dumbbell.stagebase.cloud
+            --dart-define=DUMBBELL_CLOUD_URL=https://dumbbelltab.com
 
       - name: Build installer
         shell: pwsh
@@ -128,7 +128,7 @@ jobs:
           flutter pub get
           flutter build macos --release --obfuscate --split-debug-info=build/symbols \
             --dart-define=DUMBBELL_LICENSE_PUBLIC_KEY=$PUBKEY \
-            --dart-define=DUMBBELL_CLOUD_URL=https://dumbbell.stagebase.cloud
+            --dart-define=DUMBBELL_CLOUD_URL=https://dumbbelltab.com
 
           mkdir -p dmg_stage
           cp -R "build/macos/Build/Products/Release/dumbbell_desktop.app" "dmg_stage/Dumbbell.app"

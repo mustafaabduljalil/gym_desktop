@@ -2,14 +2,14 @@
 /// Inject Ed25519 PUBLIC key at release build time using:
 ///   flutter build windows --release --obfuscate --split-debug-info=./symbols \
 ///     --dart-define=DUMBBELL_LICENSE_PUBLIC_KEY=HEX_PUBLIC_KEY \
-///     --dart-define=DUMBBELL_CLOUD_URL=https://dumbbell.stagebase.cloud
+///     --dart-define=DUMBBELL_CLOUD_URL=https://dumbbelltab.com
 class AppConfig {
   static const String appName = 'Dumbbell Desktop';
   static const String appVersion = '1.0.0';
 
   static const String defaultCloudUrl = String.fromEnvironment(
     'DUMBBELL_CLOUD_URL',
-    defaultValue: 'https://dumbbell.stagebase.cloud',
+    defaultValue: 'https://dumbbelltab.com',
   );
 
   /// Embedded Ed25519 PUBLIC key (hex). Private key NEVER exists in the desktop app.
