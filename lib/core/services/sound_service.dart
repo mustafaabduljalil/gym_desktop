@@ -4,12 +4,10 @@ import 'package:audioplayers/audioplayers.dart';
 /// Plays bundled offline/online reception chimes (notification.mp3 & alarm.mp3)
 /// without ever blocking UI or throwing if an audio device is unavailable.
 class DesktopSoundService {
-  DesktopSoundService._() {
-    _player.setReleaseMode(ReleaseMode.stop);
-  }
+  DesktopSoundService._();
 
   static final DesktopSoundService instance = DesktopSoundService._();
-  final AudioPlayer _player = AudioPlayer();
+  AudioPlayer? _player;
 
   void playNotification() {
     unawaited(_playAsset('sounds/notification.mp3'));
@@ -21,10 +19,11 @@ class DesktopSoundService {
 
   Future<void> _playAsset(String assetPath) async {
     try {
-      await _player.stop();
-      await _player.play(AssetSource(assetPath), volume: 1.0);
+      final player = _player ??= AudioPlayer()..setReleaseMode(ReleaseMode.stop);
+      await player.stop();
+      await player.play(AssetSource(assetPath), volume: 1.0);
     } catch (_) {
-      // Ignore audio hardware errors on headless/muted machines
+      // Ignore audio hardware or headless test binding errors
     }
   }
 }
