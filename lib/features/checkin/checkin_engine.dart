@@ -1,6 +1,7 @@
 import 'package:dumbbell_desktop/core/database/local_database.dart';
 import 'package:dumbbell_desktop/core/scanner/usb_scanner_service.dart';
 import 'package:dumbbell_desktop/core/security/secure_vault.dart';
+import 'package:dumbbell_desktop/core/services/sound_service.dart';
 import 'package:uuid/uuid.dart';
 
 enum CheckInVerdict { allowed, allowedWithDebt, limitExceeded, denied, notFound }
@@ -42,6 +43,16 @@ class CheckInEngine {
   final _uuid = const Uuid();
 
   Future<CheckInOutcome> checkInByInput(String rawInput, {String method = 'qr_code'}) async {
+    final outcome = await _evaluateAndRecord(rawInput, method: method);
+    if (outcome.verdict == CheckInVerdict.allowed || outcome.verdict == CheckInVerdict.allowedWithDebt) {
+      DesktopSoundService.instance.playNotification();
+    } else {
+      DesktopSoundService.instance.playAlarm();
+    }
+    return outcome;
+  }
+
+  Future<CheckInOutcome> _evaluateAndRecord(String rawInput, {String method = 'qr_code'}) async {
     final code = UsbScannerHelper.normalizeScanInput(rawInput);
     if (code.isEmpty) {
       return const CheckInOutcome(
