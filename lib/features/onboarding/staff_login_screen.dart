@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:dumbbell_desktop/app/config/app_config.dart';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:flutter/material.dart';
@@ -119,7 +120,13 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                           child: (gymLogoPath != null && gymLogoPath.isNotEmpty && File(gymLogoPath).existsSync())
                               ? Image.file(File(gymLogoPath), fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(LucideIcons.dumbbell, color: t.accentInk, size: 24))
                               : (gymLogoUrl != null && gymLogoUrl.isNotEmpty)
-                                  ? Image.network(gymLogoUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(LucideIcons.dumbbell, color: t.accentInk, size: 24))
+                                  ? Image.network(
+                                      (gymLogoUrl.startsWith('http://') || gymLogoUrl.startsWith('https://'))
+                                          ? gymLogoUrl
+                                          : '${AppConfig.defaultCloudUrl}${gymLogoUrl.startsWith('/') ? '' : '/'}$gymLogoUrl',
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Icon(LucideIcons.dumbbell, color: t.accentInk, size: 24),
+                                    )
                                   : Icon(LucideIcons.dumbbell, color: t.accentInk, size: 24),
                         ),
                         const SizedBox(width: 14),
