@@ -2975,8 +2975,8 @@ class GymRepository {
     final user = rows.first;
     final deviceBranchUuid = await _effectiveDeviceBranchUuid();
     if (deviceBranchUuid != null && deviceBranchUuid.isNotEmpty) {
-      final userBranch = (user['branch_uuid'] ?? '').toString();
-      if (userBranch != deviceBranchUuid) {
+      final userBranch = (user['branch_uuid'] ?? '').toString().trim();
+      if (userBranch.isNotEmpty && userBranch != deviceBranchUuid) {
         await db.setState('logged_in_user_uuid', '');
         return null;
       }
@@ -3008,8 +3008,8 @@ class GymRepository {
 
     final deviceBranchUuid = await _effectiveDeviceBranchUuid();
     if (deviceBranchUuid != null && deviceBranchUuid.isNotEmpty) {
-      final userBranchUuid = (user['branch_uuid'] ?? '').toString();
-      if (userBranchUuid != deviceBranchUuid) {
+      final userBranchUuid = (user['branch_uuid'] ?? '').toString().trim();
+      if (userBranchUuid.isNotEmpty && userBranchUuid != deviceBranchUuid) {
         await logActivity(
           userUuid: user['sync_uuid']?.toString(),
           userName: user['name']?.toString(),
