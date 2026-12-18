@@ -66,6 +66,8 @@ class BackgroundSyncEngine {
   final SyncApplier applier;
   final EncryptedBackupEngine backupEngine;
   final Dio dio;
+  String? _cachedCloudUrl;
+  Map<String, String>? _cachedHeaders;
 
   final ValueNotifier<SyncHealthSnapshot> health = ValueNotifier(
     const SyncHealthSnapshot(
@@ -148,6 +150,8 @@ class BackgroundSyncEngine {
     final licenseText = (data['license'] as String?) ?? '';
 
     // Wipe any stale data from a previous gym/branch/Stage activation
+    _cachedCloudUrl = null;
+    _cachedHeaders = null;
     await db.clearAllSyncedData();
 
     // Persist signed Ed25519 license locally for 100% offline operation thereafter
@@ -350,6 +354,8 @@ class BackgroundSyncEngine {
     _backupTimer?.cancel();
     _reverbClient?.stop();
     _reverbClient = null;
+    _cachedCloudUrl = null;
+    _cachedHeaders = null;
   }
 
   Future<void> syncNow() async {
@@ -360,9 +366,6 @@ class BackgroundSyncEngine {
   /// Push pending sync_outbox rows in batches; ONLY marks synced after Cloud confirmation.
   Future<void> pushPendingOutbox() async {
     if (_isBusy) return;
-    final headers = await _authHeaders();
-    final baseUrl = await _cloudUrl();
-    if (headers == null || baseUrl.isEmpty) return;
 
     final pending = await db.db.query(
       'sync_outbox',
@@ -371,6 +374,10 @@ class BackgroundSyncEngine {
       limit: 100,
     );
     if (pending.isEmpty) return;
+
+    final headers = await _authHeaders();
+    final baseUrl = await _cloudUrl();
+    if (headers == null || baseUrl.isEmpty) return;
 
     _isBusy = true;
     await refreshHealth(SyncConnectionState.syncing);
@@ -615,18 +622,23 @@ class BackgroundSyncEngine {
   }
 
   Future<String> _cloudUrl() async {
-    return (await db.getState('cloud_url')) ?? AppConfig.defaultCloudUrl;
+    if (_cachedCloudUrl != null && _cachedCloudUrl!.isNotEmpty) return _cachedCloudUrl!;
+    final url = (await db.getState('cloud_url')) ?? AppConfig.defaultCloudUrl;
+    _cachedCloudUrl = url;
+    return url;
   }
 
   Future<Map<String, String>?> _authHeaders() async {
+    if (_cachedHeaders != null) return _cachedHeaders;
     final token = await vault.readSyncToken();
     if (token == null || token.isEmpty) return null;
     final machineId = await machineIdService.getMachineId();
-    return {
+    _cachedHeaders = {
       'Authorization': 'Bearer $token',
       'X-Machine-Id': machineId,
       'X-App-Version': AppConfig.appVersion,
     };
+    return _cachedHeaders;
   }
 
   String? _entityToTable(String entity) {

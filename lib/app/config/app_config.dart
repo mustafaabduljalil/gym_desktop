@@ -18,7 +18,7 @@ class AppConfig {
     defaultValue: '',
   );
 
-  static const Duration syncOutboxPollInterval = Duration(milliseconds: 350);
+  static const Duration syncOutboxPollInterval = Duration(seconds: 3);
   static const Duration syncFallbackPullInterval = Duration(seconds: 15);
   static const Duration syncChecksumInterval = Duration(minutes: 20);
   static const Duration autoBackupInterval = Duration(hours: 6);
