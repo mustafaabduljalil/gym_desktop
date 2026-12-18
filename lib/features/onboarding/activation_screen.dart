@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:dumbbell_desktop/app/config/app_config.dart';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
+import 'package:dumbbell_desktop/core/services/windows_shortcut_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -85,6 +88,11 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
           (savedLogoPath != null && savedLogoPath.isNotEmpty) ? savedLogoPath : null;
       ref.read(deviceBranchUuidProvider.notifier).state =
           (branchUuid != null && branchUuid.isNotEmpty) ? branchUuid : null;
+      unawaited(WindowsShortcutService.ensureGymShortcut(
+        db: db,
+        gymName: gymName,
+        logoPath: savedLogoPath,
+      ));
       ref.read(isActivatedProvider.notifier).state = true;
     } catch (e) {
       if (mounted) {

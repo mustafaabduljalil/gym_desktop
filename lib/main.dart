@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:dumbbell_desktop/app/config/app_config.dart';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/core/database/local_database.dart';
+import 'package:dumbbell_desktop/core/services/windows_shortcut_service.dart';
 import 'package:dumbbell_desktop/features/onboarding/activation_screen.dart';
 import 'package:dumbbell_desktop/features/onboarding/staff_login_screen.dart';
 import 'package:dumbbell_desktop/shared/layout/desktop_shell.dart';
@@ -89,6 +91,11 @@ class _DumbbellDesktopAppState extends ConsumerState<DumbbellDesktopApp> {
 
       var isActivated = false;
       if (savedLicense != null && savedLicense.isNotEmpty) {
+        unawaited(WindowsShortcutService.ensureGymShortcut(
+          db: db,
+          gymName: savedGym,
+          logoPath: savedLogoPath,
+        ));
         if (AppConfig.licensePublicKeyHex.isEmpty) {
           isActivated = true;
         } else {
