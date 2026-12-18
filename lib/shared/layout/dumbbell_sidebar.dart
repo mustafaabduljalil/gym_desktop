@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:dumbbell_desktop/app/config/app_config.dart';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:flutter/material.dart';
@@ -266,8 +267,12 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
       );
     }
     if (logoUrl != null && logoUrl.isNotEmpty) {
+      final raw = logoUrl.trim();
+      final resolvedUrl = (raw.startsWith('http://') || raw.startsWith('https://'))
+          ? raw
+          : '${AppConfig.defaultCloudUrl}${raw.startsWith('/') ? '' : '/'}$raw';
       return Image.network(
-        logoUrl,
+        resolvedUrl,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => fallbackAsset(),
       );

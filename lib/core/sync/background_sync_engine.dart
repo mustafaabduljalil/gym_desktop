@@ -174,7 +174,7 @@ class BackgroundSyncEngine {
       }
       final tenantLogo = (tenant['logo_url'] ?? '').toString().trim();
       if (tenantLogo.isNotEmpty) {
-        await _cacheGymLogo(tenantLogo);
+        await _cacheGymLogo(tenantLogo, baseUrl: baseUrl);
       }
 
       onProgress?.call('جاري تهيئة بيانات الجيم...');
@@ -217,7 +217,7 @@ class BackgroundSyncEngine {
     }
     final statusLogo = (statusData?['logo_url'] ?? '').toString().trim();
     if (statusLogo.isNotEmpty) {
-      await _cacheGymLogo(statusLogo);
+      await _cacheGymLogo(statusLogo, baseUrl: baseUrl);
     }
     final statusBrand = (statusData?['brand_color'] ?? '').toString().trim();
     if (statusBrand.isNotEmpty) {
@@ -267,12 +267,18 @@ class BackgroundSyncEngine {
     onProgressDetail?.call(1.0, 'اكتمل التجهيز بنجاح');
   }
 
-  Future<void> _cacheGymLogo(String url) async {
+  Future<void> _cacheGymLogo(String url, {String? baseUrl}) async {
     try {
-      await db.setState('gym_logo_url', url);
+      final raw = url.trim();
+      if (raw.isEmpty) return;
+      final cloud = (baseUrl ?? await _cloudUrl()).trim().replaceAll(RegExp(r'/+$'), '');
+      final resolvedUrl = (raw.startsWith('http://') || raw.startsWith('https://'))
+          ? raw
+          : '${cloud.isNotEmpty ? cloud : AppConfig.defaultCloudUrl}${raw.startsWith('/') ? '' : '/'}$raw';
+      await db.setState('gym_logo_url', resolvedUrl);
       final resp = await dio.get<List<int>>(
-        url,
-        options: Options(responseType: ResponseType.bytes, receiveTimeout: const Duration(seconds: 8)),
+        resolvedUrl,
+        options: Options(responseType: ResponseType.bytes, receiveTimeout: const Duration(seconds: 10)),
       );
       final bytes = resp.data;
       if (bytes != null && bytes.isNotEmpty) {
