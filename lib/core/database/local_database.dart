@@ -795,4 +795,51 @@ class LocalDatabase {
       );
     ''');
   }
+
+  /// Clears all tenant/branch domain & sync tables when re-activating a device
+  /// so stale rows (e.g. from Stage or a previous gym/branch) never leak or collide.
+  Future<void> clearAllSyncedData() async {
+    const tables = <String>[
+      'sync_outbox',
+      'sync_applied_events',
+      'sync_conflicts',
+      'check_ins',
+      'invitations',
+      'membership_freezes',
+      'membership_installments',
+      'memberships',
+      'clients',
+      'membership_plans',
+      'membership_categories',
+      'transactions',
+      'expenses',
+      'expense_categories',
+      'leads',
+      'attendances',
+      'vacations',
+      'cash_advances',
+      'penalties',
+      'work_times',
+      'activity_logs',
+      'programs',
+      'exercises',
+      'nutrition_programs',
+      'meals',
+      'settings',
+      'users',
+      'branches',
+    ];
+    await db.transaction((txn) async {
+      for (final t in tables) {
+        try {
+          await txn.delete(t);
+        } catch (_) {}
+      }
+      await txn.delete(
+        'sync_state',
+        where: 'key IN (?, ?, ?, ?)',
+        whereArgs: ['logged_in_user_uuid', 'last_pulled_seq', 'device_branch_uuid', 'desktop_shortcut_signature'],
+      );
+    });
+  }
 }

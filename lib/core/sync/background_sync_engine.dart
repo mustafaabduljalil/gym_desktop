@@ -147,6 +147,9 @@ class BackgroundSyncEngine {
     final mode = (data['mode'] as String?) ?? 'standalone';
     final licenseText = (data['license'] as String?) ?? '';
 
+    // Wipe any stale data from a previous gym/branch/Stage activation
+    await db.clearAllSyncedData();
+
     // Persist signed Ed25519 license locally for 100% offline operation thereafter
     await db.setState('license_text', licenseText);
     await db.setState('desktop_mode', mode);

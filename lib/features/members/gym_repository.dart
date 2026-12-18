@@ -2996,17 +2996,27 @@ class GymRepository {
       'users',
       where: '(LOWER(email) = ? OR phone = ?)',
       whereArgs: [id, identifier.trim()],
-      limit: 1,
+      orderBy: 'id DESC',
+      limit: 20,
     );
     if (rows.isEmpty) {
       throw Exception('بيانات الدخول غير صحيحة.');
     }
-    final user = rows.first;
+    final deviceBranchUuid = await _effectiveDeviceBranchUuid();
+    Map<String, Object?> user = rows.first;
+    if (deviceBranchUuid != null && deviceBranchUuid.isNotEmpty) {
+      user = rows.firstWhere(
+        (r) {
+          final ub = (r['branch_uuid'] ?? '').toString().trim();
+          return (r['is_active'] as num?)?.toInt() != 0 && (ub == deviceBranchUuid || ub.isEmpty);
+        },
+        orElse: () => rows.first,
+      );
+    }
     if ((user['is_active'] as num?)?.toInt() == 0) {
       throw Exception('هذا الحساب موقوف حالياً.');
     }
 
-    final deviceBranchUuid = await _effectiveDeviceBranchUuid();
     if (deviceBranchUuid != null && deviceBranchUuid.isNotEmpty) {
       final userBranchUuid = (user['branch_uuid'] ?? '').toString().trim();
       if (userBranchUuid.isNotEmpty && userBranchUuid != deviceBranchUuid) {
