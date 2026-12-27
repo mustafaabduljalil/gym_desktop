@@ -22,7 +22,14 @@ class MachineIdService {
       parts.add(await _runCmd('wmic', ['cpu', 'get', 'ProcessorId']));
       parts.add(await _runCmd('wmic', ['baseboard', 'get', 'SerialNumber']));
     } else if (Platform.isMacOS) {
-      parts.add(await _runCmd('ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice']));
+      final ioreg = await _runCmd('ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice']);
+      final uuidMatch = RegExp(r'"IOPlatformUUID"\s*=\s*"([^"]+)"').firstMatch(ioreg);
+      final serialMatch = RegExp(r'"IOPlatformSerialNumber"\s*=\s*"([^"]+)"').firstMatch(ioreg);
+      final stableMac = [
+        if (uuidMatch != null) 'uuid:${uuidMatch.group(1)}',
+        if (serialMatch != null) 'serial:${serialMatch.group(1)}',
+      ].join('|');
+      parts.add(stableMac.isNotEmpty ? stableMac : ioreg);
     } else if (File('/etc/machine-id').existsSync()) {
       parts.add(File('/etc/machine-id').readAsStringSync().trim());
     }
