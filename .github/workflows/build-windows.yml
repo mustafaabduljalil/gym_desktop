@@ -106,8 +106,25 @@ jobs:
           if [ ! -f macos/Podfile ]; then flutter create --platforms=macos --project-name dumbbell_desktop .; fi
           ICONSET="macos/Runner/Assets.xcassets/AppIcon.appiconset"
           mkdir -p "$ICONSET"
+          swift - << 'SWIFT'
+          import AppKit
+          let src = NSImage(contentsOfFile: "assets/images/logo.png")!
+          let size = NSSize(width: 1024, height: 1024)
+          let out = NSImage(size: size)
+          out.lockFocus()
+          NSBezierPath(ovalIn: NSRect(origin: .zero, size: size)).addClip()
+          src.draw(in: NSRect(origin: .zero, size: size), from: .zero, operation: .sourceOver, fraction: 1.0)
+          out.unlockFocus()
+          if let tiff = out.tiffRepresentation,
+             let rep = NSBitmapImageRep(data: tiff),
+             let png = rep.representation(using: .png, properties: [:]) {
+            try! png.write(to: URL(fileURLWithPath: "/tmp/circle_logo.png"))
+          }
+          SWIFT
+          SRC_ICON="/tmp/circle_logo.png"
+          if [ ! -f "$SRC_ICON" ]; then SRC_ICON="assets/images/logo.png"; fi
           for px in 16 32 64 128 256 512 1024; do
-            sips -z "$px" "$px" assets/images/logo.png --out "$ICONSET/app_icon_${px}.png" >/dev/null
+            sips -z "$px" "$px" "$SRC_ICON" --out "$ICONSET/app_icon_${px}.png" >/dev/null
           done
           cat > "$ICONSET/Contents.json" << 'EOF'
           {

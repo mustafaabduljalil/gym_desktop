@@ -79,8 +79,12 @@ if (\$logoPath -and (Test-Path -LiteralPath \$logoPath)) {
     \$g = [System.Drawing.Graphics]::FromImage(\$bmp)
     \$g.Clear([System.Drawing.Color]::Transparent)
     \$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-    \$g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+    \$g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     \$g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+
+    \$path = New-Object System.Drawing.Drawing2D.GraphicsPath
+    \$path.AddEllipse(0, 0, \$size, \$size)
+    \$g.SetClip(\$path)
 
     \$scale = [Math]::Min(\$size / [double]\$src.Width, \$size / [double]\$src.Height)
     \$w = [int][Math]::Round(\$src.Width * \$scale)
@@ -88,6 +92,8 @@ if (\$logoPath -and (Test-Path -LiteralPath \$logoPath)) {
     \$x = [int]((\$size - \$w) / 2)
     \$y = [int]((\$size - \$h) / 2)
     \$g.DrawImage(\$src, \$x, \$y, \$w, \$h)
+    \$g.ResetClip()
+    \$path.Dispose()
     \$g.Dispose()
     \$src.Dispose()
 
