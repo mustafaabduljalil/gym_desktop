@@ -38,10 +38,30 @@ class GymRepository {
       'SELECT COUNT(*) AS cnt FROM check_ins WHERE check_in_time >= ? AND check_in_time < ?',
       [today, tomorrow],
     );
-    final activeMembers = await db.db.rawQuery(
-      "SELECT COUNT(DISTINCT client_uuid) AS cnt FROM memberships WHERE status = 'active' AND adjusted_end_date >= ?",
-      [today],
-    );
+    final activeMembers = await db.db.rawQuery('''
+      SELECT COUNT(*) AS cnt
+      FROM memberships m
+      LEFT JOIN (
+        SELECT DISTINCT membership_uuid
+        FROM membership_freezes
+        WHERE is_approved = 1 AND from_date <= ? AND to_date >= ?
+      ) f ON f.membership_uuid = m.sync_uuid
+      WHERE m.status = 'active'
+        AND COALESCE(m.adjusted_end_date, m.end_date) >= ?
+        AND f.membership_uuid IS NULL
+    ''', [today, today, today]);
+    final expiringCountRow = await db.db.rawQuery('''
+      SELECT COUNT(*) AS cnt
+      FROM memberships m
+      LEFT JOIN (
+        SELECT DISTINCT membership_uuid
+        FROM membership_freezes
+        WHERE is_approved = 1 AND from_date <= ? AND to_date >= ?
+      ) f ON f.membership_uuid = m.sync_uuid
+      WHERE m.status = 'active'
+        AND COALESCE(m.adjusted_end_date, m.end_date) BETWEEN ? AND ?
+        AND f.membership_uuid IS NULL
+    ''', [today, today, today, in7Days]);
     final revenue = await db.db.rawQuery(
       'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE transaction_date >= ? AND transaction_date < ? AND amount > 0',
       [today, tomorrow],
@@ -115,6 +135,7 @@ class GymRepository {
       'floor_display_style': floorStyle,
       'revenue_7d': revenue7d,
       'active_members': (activeMembers.first['cnt'] as num?)?.toInt() ?? 0,
+      'expiring_count': (expiringCountRow.first['cnt'] as num?)?.toInt() ?? expiringSoon.length,
       'today_revenue': (revenue.first['total'] as num?)?.toDouble() ?? 0.0,
       'today_expenses': (expenses.first['total'] as num?)?.toDouble() ?? 0.0,
       'recent_checkins': recentCheckIns,

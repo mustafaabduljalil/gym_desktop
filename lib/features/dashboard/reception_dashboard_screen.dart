@@ -155,7 +155,7 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'إشغال الصالة $loadPct% · ${expiring.length} اشتراكات تنتهي قريباً',
+                        'إشغال الصالة $loadPct% · ${(_metrics['expiring_count'] as num?)?.toInt() ?? expiring.length} اشتراكات تنتهي قريباً',
                         style: TextStyle(fontSize: 13, color: t.ink3, fontWeight: FontWeight.w600),
                       ),
                     ],
