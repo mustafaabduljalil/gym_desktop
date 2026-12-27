@@ -318,16 +318,10 @@ class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: t.sheet,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: t.rule),
-              ),
-              child: _rows.isEmpty
-                  ? Center(child: Text('لا توجد اشتراكات مطابقة.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              isEmpty: _rows.isEmpty,
+              emptyText: 'لا توجد اشتراكات مطابقة.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('الكود')),
                           DataColumn(label: Text('العضو')),
@@ -400,7 +394,6 @@ class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
                           ]);
                         }).toList(),
                       ),
-                    ),
             ),
           ),
           PaginationBar(
@@ -590,16 +583,10 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: t.sheet,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: t.rule),
-              ),
-              child: _plans.isEmpty
-                  ? Center(child: Text('لا توجد باقات.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              isEmpty: _plans.isEmpty,
+              emptyText: 'لا توجد باقات.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('الاسم')),
                           DataColumn(label: Text('الفئة')),
@@ -622,7 +609,6 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                           ]);
                         }).toList(),
                       ),
-                    ),
             ),
           ),
         ],
@@ -784,12 +770,10 @@ class _FreezesScreenState extends ConsumerState<FreezesScreen> {
           const Text('طلبات وسجل التجميد', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-              child: _freezes.isEmpty
-                  ? Center(child: Text('لا توجد طلبات تجميد.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              isEmpty: _freezes.isEmpty,
+              emptyText: 'لا توجد طلبات تجميد.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('العضو')),
                           DataColumn(label: Text('الاشتراك')),
@@ -821,7 +805,6 @@ class _FreezesScreenState extends ConsumerState<FreezesScreen> {
                           ]);
                         }).toList(),
                       ),
-                    ),
             ),
           ),
         ],

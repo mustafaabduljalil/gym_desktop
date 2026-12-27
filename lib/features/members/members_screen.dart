@@ -22,6 +22,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
   final _searchCtrl = TextEditingController();
   int _page = 1;
   int _pageSize = 10;
+  String _statusFilter = 'all';
   List<Map<String, Object?>> _members = [];
   StreamSubscription<Set<String>>? _sub;
 
@@ -31,7 +32,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     _search('');
     _sub = ref.read(localDatabaseProvider).onTablesChanged.listen((tables) {
       if (tables.contains('clients') || tables.contains('memberships')) {
-        _search(_searchCtrl.text);
+        _search(_searchCtrl.text, resetPage: false);
       }
     });
   }
@@ -53,64 +54,135 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     if (mounted) setState(() => _members = rows);
   }
 
+  List<Map<String, Object?>> get _filteredMembers {
+    if (_statusFilter == 'all') return _members;
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final in7 = DateTime.now().add(const Duration(days: 7)).toIso8601String().substring(0, 10);
+    return _members.where((m) {
+      final st = (m['latest_status'] ?? '').toString().toLowerCase();
+      final end = (m['latest_end_date'] ?? '').toString();
+      if (_statusFilter == 'active') return st == 'active' && (end.isEmpty || end.compareTo(today) >= 0);
+      if (_statusFilter == 'ending') return st == 'active' && end.isNotEmpty && end.compareTo(today) >= 0 && end.compareTo(in7) <= 0;
+      if (_statusFilter == 'expired') return st == 'expired' || (end.isNotEmpty && end.compareTo(today) < 0);
+      if (_statusFilter == 'frozen') return st == 'frozen';
+      return true;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final rows = _filteredMembers;
+
+    Widget filterPill(String key, String label) {
+      final active = _statusFilter == key;
+      return InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => setState(() => _statusFilter = key),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: active ? t.accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+              color: active ? t.accentInk : t.ink2,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final tableHeader = Wrap(
+      spacing: 12,
+      runSpacing: 10,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.spaceBetween,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('كل الأعضاء', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+            const SizedBox(width: 12),
+            FilledButton.icon(
+              onPressed: () => showMemberOnboardingModal(context, ref),
+              icon: const Icon(LucideIcons.userPlus, size: 15),
+              label: const Text('عضو جديد'),
+            ),
+          ],
+        ),
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(
+              width: 240,
+              height: 40,
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: _search,
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                decoration: InputDecoration(
+                  hintText: 'الاسم أو الهاتف أو الكود...',
+                  hintStyle: TextStyle(fontSize: 12, color: t.ink3),
+                  prefixIcon: Icon(LucideIcons.search, size: 15, color: t.ink3),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(color: t.paper, borderRadius: BorderRadius.circular(999)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  filterPill('all', 'الكل'),
+                  filterPill('active', 'نشط'),
+                  filterPill('ending', 'ينتهي قريباً'),
+                  filterPill('expired', 'منتهي'),
+                  filterPill('frozen', 'مجمد'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
 
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: _search,
-                  decoration: const InputDecoration(
-                    hintText: 'بحث فوري بالاسم أو الكود أو رقم الهاتف (FTS5)...',
-                    prefixIcon: Icon(LucideIcons.search, size: 18),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              OutlinedButton.icon(
-                onPressed: () => showAddMembershipModal(context, ref),
-                icon: const Icon(LucideIcons.creditCard, size: 16),
-                label: const Text('إضافة اشتراك'),
-              ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                onPressed: () => showMemberOnboardingModal(context, ref),
-                icon: const Icon(LucideIcons.userPlus, size: 16),
-                label: const Text('عضو جديد'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
-              isEmpty: _members.isEmpty,
+              header: tableHeader,
+              isEmpty: rows.isEmpty,
               emptyText: 'لا يوجد أعضاء مطابقون.',
               child: DataTable(
                 columns: const [
                   DataColumn(label: Text('العضو')),
-                  DataColumn(label: Text('الهاتف')),
                   DataColumn(label: Text('الباقة')),
                   DataColumn(label: Text('الحالة')),
                   DataColumn(label: Text('ينتهي في')),
                   DataColumn(label: Text('المتبقي')),
-                  DataColumn(label: Text('إجراءات')),
+                  DataColumn(label: Text('')),
                 ],
-                rows: _members.map((m) {
+                rows: rows.map((m) {
                   final status = (m['latest_status'] ?? '—').toString();
                   final rem = (m['latest_remaining'] as num?)?.toDouble() ?? 0.0;
                   final memUuid = m['latest_membership_uuid']?.toString();
                   final clientUuid = m['sync_uuid']?.toString() ?? '';
                   final fullName = (m['full_name'] ?? '').toString();
+                  final phone = (m['phone'] ?? '').toString();
                   final code = (m['code'] ?? '').toString();
-                  final initial = fullName.trim().isNotEmpty ? fullName.trim().substring(0, 1).toUpperCase() : '?';
+                  final planName = (m['latest_plan_name'] ?? '—').toString();
+                  final subtitle = [if (phone.isNotEmpty) phone, if (code.isNotEmpty) code].join(' · ');
                   return DataRow(cells: [
                     DataCell(
                       InkWell(
@@ -120,32 +192,41 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              width: 36,
-                              height: 36,
+                              width: 38,
+                              height: 38,
                               alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: t.paper,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: t.rule),
-                              ),
-                              child: Text(initial, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: t.ink2)),
+                              decoration: BoxDecoration(color: t.paper, shape: BoxShape.circle),
+                              child: Icon(LucideIcons.user, size: 17, color: t.ink3),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 12),
                             Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(fullName, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: t.ink)),
-                                if (code.isNotEmpty)
-                                  Text(code, style: TextStyle(fontSize: 11, color: t.ink3, fontFamily: 'monospace', fontWeight: FontWeight.w600)),
+                                if (subtitle.isNotEmpty)
+                                  Text(subtitle, style: TextStyle(fontSize: 11, color: t.ink3, fontWeight: FontWeight.w600)),
                               ],
                             ),
                           ],
                         ),
                       ),
                     ),
-                    DataCell(Text((m['phone'] ?? '—').toString(), style: TextStyle(color: t.ink2))),
-                    DataCell(Text((m['latest_plan_name'] ?? '—').toString(), style: TextStyle(fontWeight: FontWeight.w700, color: t.ink))),
+                    DataCell(
+                      Text.rich(
+                        TextSpan(
+                          text: planName,
+                          style: TextStyle(fontWeight: FontWeight.w700, color: t.ink),
+                          children: [
+                            if (rem > 0)
+                              TextSpan(
+                                text: ' · أقساط',
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: t.ink3),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
                     DataCell(StatusPill(status: status)),
                     DataCell(Text((m['latest_end_date'] ?? '—').toString(), style: TextStyle(color: t.ink2))),
                     DataCell(
@@ -156,14 +237,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                     DataCell(Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        TableActionButton(
-                          label: 'اشتراك / تجديد',
-                          icon: LucideIcons.idCard,
-                          tone: TableActionTone.neutral,
-                          onPressed: () => showAddMembershipModal(context, ref, initialClient: m),
-                        ),
                         if (rem > 0 && memUuid != null && memUuid.isNotEmpty) ...[
-                          const SizedBox(width: 6),
                           TableActionButton(
                             label: 'تحصيل',
                             icon: LucideIcons.banknote,
@@ -177,7 +251,42 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                               remainingAmount: rem,
                             ),
                           ),
+                          const SizedBox(width: 6),
                         ],
+                        Tooltip(
+                          message: 'ملف العضو',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: clientUuid.isNotEmpty ? () => showMemberProfileModal(context, ref, clientUuid) : null,
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(color: t.paper, shape: BoxShape.circle),
+                              child: Icon(LucideIcons.userCheck, size: 15, color: t.ink2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        PopupMenuButton<String>(
+                          tooltip: 'المزيد',
+                          onSelected: (v) {
+                            if (v == 'renew') {
+                              showAddMembershipModal(context, ref, initialClient: m);
+                            } else if (v == 'profile' && clientUuid.isNotEmpty) {
+                              showMemberProfileModal(context, ref, clientUuid);
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'renew', child: Text('اشتراك / تجديد')),
+                            PopupMenuItem(value: 'profile', child: Text('عرض الملف الشخصي')),
+                          ],
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(color: t.paper, shape: BoxShape.circle),
+                            child: Icon(LucideIcons.ellipsis, size: 15, color: t.ink2),
+                          ),
+                        ),
                       ],
                     )),
                   ]);

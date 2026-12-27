@@ -40,11 +40,13 @@ class DumbbellTableShell extends StatelessWidget {
   const DumbbellTableShell({
     super.key,
     required this.child,
+    this.header,
     this.isEmpty = false,
     this.emptyText = 'لا توجد بيانات.',
   });
 
   final Widget child;
+  final Widget? header;
   final bool isEmpty;
   final String emptyText;
 
@@ -53,33 +55,43 @@ class DumbbellTableShell extends StatelessWidget {
     final t = context.tokens;
     return Container(
       width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: t.sheet,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: t.rule.withValues(alpha: 0.65)),
       ),
-      child: isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(emptyText, style: TextStyle(color: t.ink3, fontWeight: FontWeight.w600)),
-              ),
-            )
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                      child: child,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (header != null) ...[
+            header!,
+            const SizedBox(height: 16),
+          ],
+          Expanded(
+            child: isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Text(emptyText, style: TextStyle(color: t.ink3, fontWeight: FontWeight.w600)),
                     ),
+                  )
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                            child: child,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
+          ),
+        ],
+      ),
     );
   }
 }

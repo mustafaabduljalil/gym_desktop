@@ -175,12 +175,10 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-              child: _rows.isEmpty
-                  ? Center(child: Text('لا توجد دعوات.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              isEmpty: _rows.isEmpty,
+              emptyText: 'لا توجد دعوات.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('كود الدعوة')),
                           DataColumn(label: Text('العضو')),
@@ -208,7 +206,6 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
                           ]);
                         }).toList(),
                       ),
-                    ),
             ),
           ),
         ],
@@ -357,12 +354,10 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-              child: _rows.isEmpty
-                  ? Center(child: Text('لا يوجد عملاء محتملون.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              isEmpty: _rows.isEmpty,
+              emptyText: 'لا يوجد عملاء محتملون.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('الاسم')),
                           DataColumn(label: Text('الهاتف')),
@@ -409,7 +404,6 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
                           ]);
                         }).toList(),
                       ),
-                    ),
             ),
           ),
         ],

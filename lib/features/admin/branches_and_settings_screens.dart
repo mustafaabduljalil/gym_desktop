@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
+import 'package:dumbbell_desktop/shared/widgets/ds_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -128,12 +129,10 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-              child: _branches.isEmpty
-                  ? Center(child: Text('لا توجد فروع.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              isEmpty: _branches.isEmpty,
+              emptyText: 'لا توجد فروع.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('الاسم')),
                           DataColumn(label: Text('الكود')),
@@ -154,7 +153,6 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
                           ]);
                         }).toList(),
                       ),
-                    ),
             ),
           ),
         ],

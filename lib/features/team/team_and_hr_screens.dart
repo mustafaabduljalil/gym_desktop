@@ -299,12 +299,10 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-              child: _rows.isEmpty
-                  ? Center(child: Text('لا توجد سجلات حضور موظفين.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              isEmpty: _rows.isEmpty,
+              emptyText: 'لا توجد سجلات حضور موظفين.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('الموظف')),
                           DataColumn(label: Text('الحضور')),
@@ -330,7 +328,6 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
                           ]);
                         }).toList(),
                       ),
-                    ),
             ),
           ),
         ],
@@ -454,12 +451,10 @@ class _VacationsScreenState extends ConsumerState<VacationsScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-              child: _rows.isEmpty
-                  ? Center(child: Text('لا توجد إجازات.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              isEmpty: _rows.isEmpty,
+              emptyText: 'لا توجد إجازات.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('الموظف')),
                           DataColumn(label: Text('من')),
@@ -496,7 +491,6 @@ class _VacationsScreenState extends ConsumerState<VacationsScreen> {
                           ]);
                         }).toList(),
                       ),
-                    ),
             ),
           ),
         ],
@@ -626,12 +620,10 @@ class _CashAdvancesAndPenaltiesScreenState extends ConsumerState<CashAdvancesAnd
             Expanded(
               child: TabBarView(
                 children: [
-                  Container(
-                    decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-                    child: _advances.isEmpty
-                        ? Center(child: Text('لا توجد سلف.', style: TextStyle(color: t.ink3)))
-                        : SingleChildScrollView(
-                            child: DataTable(
+                  DumbbellTableShell(
+              isEmpty: _advances.isEmpty,
+              emptyText: 'لا توجد سلف.',
+              child: DataTable(
                               columns: const [DataColumn(label: Text('الموظف')), DataColumn(label: Text('المبلغ')), DataColumn(label: Text('السبب')), DataColumn(label: Text('الحالة'))],
                               rows: _advances.map((a) => DataRow(cells: [
                                 DataCell(Text((a['user_name'] ?? '—').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
@@ -640,14 +632,11 @@ class _CashAdvancesAndPenaltiesScreenState extends ConsumerState<CashAdvancesAnd
                                 DataCell(Text((a['status'] ?? 'approved').toString())),
                               ])).toList(),
                             ),
-                          ),
-                  ),
-                  Container(
-                    decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-                    child: _penalties.isEmpty
-                        ? Center(child: Text('لا توجد جزاءات.', style: TextStyle(color: t.ink3)))
-                        : SingleChildScrollView(
-                            child: DataTable(
+            ),
+                  DumbbellTableShell(
+              isEmpty: _penalties.isEmpty,
+              emptyText: 'لا توجد جزاءات.',
+              child: DataTable(
                               columns: const [DataColumn(label: Text('الموظف')), DataColumn(label: Text('المبلغ')), DataColumn(label: Text('التاريخ')), DataColumn(label: Text('السبب'))],
                               rows: _penalties.map((p) => DataRow(cells: [
                                 DataCell(Text((p['user_name'] ?? '—').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
@@ -656,8 +645,7 @@ class _CashAdvancesAndPenaltiesScreenState extends ConsumerState<CashAdvancesAnd
                                 DataCell(Text((p['reason'] ?? '—').toString())),
                               ])).toList(),
                             ),
-                          ),
-                  ),
+            ),
                 ],
               ),
             ),

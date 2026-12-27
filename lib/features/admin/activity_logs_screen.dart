@@ -96,16 +96,10 @@ class _ActivityLogsScreenState extends ConsumerState<ActivityLogsScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: t.sheet,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: t.rule),
-              ),
-              child: _logs.isEmpty
-                  ? Center(child: Text('لا توجد سجلات نشاط بعد.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              isEmpty: _logs.isEmpty,
+              emptyText: 'لا توجد سجلات نشاط بعد.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('الوقت')),
                           DataColumn(label: Text('الموظف')),
@@ -125,7 +119,6 @@ class _ActivityLogsScreenState extends ConsumerState<ActivityLogsScreen> {
                           ]);
                         }).toList(),
                       ),
-                    ),
             ),
           ),
           PaginationBar(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
+import 'package:dumbbell_desktop/shared/widgets/ds_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -519,12 +520,10 @@ class _WorkTimesScreenState extends ConsumerState<WorkTimesScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-              child: _rows.isEmpty
-                  ? Center(child: Text('لا توجد ورديات مسجلة.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              isEmpty: _rows.isEmpty,
+              emptyText: 'لا توجد ورديات مسجلة.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('الموظف')),
                           DataColumn(label: Text('اليوم')),
@@ -540,7 +539,6 @@ class _WorkTimesScreenState extends ConsumerState<WorkTimesScreen> {
                           DataCell(IconButton(icon: const Icon(LucideIcons.pencil, size: 16), onPressed: () => _openDialog(r))),
                         ])).toList(),
                       ),
-                    ),
             ),
           ),
         ],
