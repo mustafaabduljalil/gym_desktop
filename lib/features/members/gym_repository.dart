@@ -20,6 +20,20 @@ class GymRepository {
     final tomorrow = now.add(const Duration(days: 1)).toIso8601String().substring(0, 10);
     final in7Days = now.add(const Duration(days: 7)).toIso8601String().substring(0, 10);
 
+    final oneHourAgo = now.subtract(const Duration(hours: 1)).toIso8601String();
+    final occupancyRows = await db.db.rawQuery(
+      "SELECT COUNT(*) AS cnt FROM check_ins WHERE (check_out_time IS NULL OR check_out_time = '') AND check_in_time >= ?",
+      [oneHourAgo],
+    );
+    final hourlyRows = await db.db.rawQuery('''
+      SELECT CAST(substr(check_in_time, 12, 2) AS INTEGER) AS hr, COUNT(*) AS cnt
+      FROM check_ins
+      WHERE check_in_time >= ? AND check_in_time < ?
+      GROUP BY hr
+    ''', [today, tomorrow]);
+    final hourlyCheckins = <int, int>{
+      for (final r in hourlyRows) ((r['hr'] as num?)?.toInt() ?? 0): ((r['cnt'] as num?)?.toInt() ?? 0),
+    };
     final checkins = await db.db.rawQuery(
       'SELECT COUNT(*) AS cnt FROM check_ins WHERE check_in_time >= ? AND check_in_time < ?',
       [today, tomorrow],
@@ -68,6 +82,7 @@ class GymRepository {
     ''');
 
     final todayCount = (checkins.first['cnt'] as num?)?.toInt() ?? 0;
+    final floorOccupancy = (occupancyRows.first['cnt'] as num?)?.toInt() ?? 0;
     final capacity = ((capRow.first['cap'] as num?)?.toInt() ?? 140).clamp(1, 100000);
     final settingRow = await getSettings();
     final floorStyle = (settingRow?['floor_display_style'] ?? 'dial').toString();
@@ -94,6 +109,8 @@ class GymRepository {
 
     return {
       'today_checkins': todayCount,
+      'floor_occupancy': floorOccupancy,
+      'hourly_checkins': hourlyCheckins,
       'branch_capacity': capacity,
       'floor_display_style': floorStyle,
       'revenue_7d': revenue7d,

@@ -85,8 +85,10 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
     final expiring = (_metrics['expiring_soon'] as List? ?? []).cast<Map<String, Object?>>();
     final dueInst = (_metrics['due_installments'] as List? ?? []).cast<Map<String, Object?>>();
     final todayIn = (_metrics['today_checkins'] as num?)?.toInt() ?? 0;
+    final floorOcc = (_metrics['floor_occupancy'] as num?)?.toInt() ?? 0;
+    final hourlyMap = (_metrics['hourly_checkins'] as Map?)?.map((k, v) => MapEntry((k as num).toInt(), (v as num).toInt())) ?? <int, int>{};
     final capacity = ((_metrics['branch_capacity'] as num?)?.toInt() ?? 140).clamp(1, 100000);
-    final loadPct = (todayIn / capacity * 100).clamp(0, 100).round();
+    final loadPct = (floorOcc / capacity * 100).clamp(0, 100).round();
     final floorStyle = (_metrics['floor_display_style'] ?? 'dial').toString();
     final rev7d = (_metrics['revenue_7d'] as List? ?? []).cast<Map<String, dynamic>>();
 
@@ -218,7 +220,7 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
                       Row(
                         children: [
                           Expanded(
-                            child: FloorOccupancyVisual(style: floorStyle, current: todayIn, capacity: capacity),
+                            child: FloorOccupancyVisual(style: floorStyle, current: floorOcc, capacity: capacity),
                           ),
                           const SizedBox(width: 20),
                           Expanded(
@@ -249,20 +251,26 @@ class _ReceptionDashboardScreenState extends ConsumerState<ReceptionDashboardScr
                         children: List.generate(16, (i) {
                           final hour = 7 + i;
                           final isNow = now.hour == hour;
+                          final maxVal = hourlyMap.values.isEmpty ? 1 : hourlyMap.values.reduce((a, b) => a > b ? a : b).clamp(1, 10000);
+                          final val = hourlyMap[hour] ?? 0;
+                          final barH = val > 0 ? (6.0 + (val / maxVal) * 24.0).clamp(6.0, 30.0) : (isNow ? 6.0 : 4.0);
                           return Expanded(
-                            child: Container(
-                              height: 30,
-                              margin: EdgeInsets.only(left: i == 15 ? 0 : 4),
-                              decoration: BoxDecoration(
-                                color: t.paper,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              alignment: Alignment.bottomCenter,
+                            child: Tooltip(
+                              message: '$hour:00 — $val',
                               child: Container(
-                                height: isNow ? 6 : 4,
+                                height: 30,
+                                margin: EdgeInsets.only(left: i == 15 ? 0 : 4),
                                 decoration: BoxDecoration(
-                                  color: isNow ? t.accent : t.rule,
-                                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
+                                  color: t.paper,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                alignment: Alignment.bottomCenter,
+                                child: Container(
+                                  height: barH,
+                                  decoration: BoxDecoration(
+                                    color: isNow ? t.accent : (val > 0 ? t.ink3 : t.rule),
+                                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
+                                  ),
                                 ),
                               ),
                             ),
