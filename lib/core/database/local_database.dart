@@ -100,6 +100,11 @@ class LocalDatabase {
               'ALTER TABLE branches ADD COLUMN daily_checkin_limit INTEGER NOT NULL DEFAULT 1;',
             );
           }
+          final checkinCols = await database.rawQuery('PRAGMA table_info(check_ins)');
+          final hasCheckOutTime = checkinCols.any((c) => c['name'] == 'check_out_time');
+          if (!hasCheckOutTime) {
+            await database.execute('ALTER TABLE check_ins ADD COLUMN check_out_time TEXT;');
+          }
           await _createPhase3HrTables(database);
           await _createPhase4Tables(database);
           await _createActivityLogTable(database);
@@ -509,6 +514,7 @@ class LocalDatabase {
         membership_uuid TEXT NOT NULL,
         trainer_uuid TEXT,
         check_in_time TEXT NOT NULL,
+        check_out_time TEXT,
         check_in_method TEXT NOT NULL DEFAULT 'qr_code',
         notes TEXT,
         created_at TEXT,
