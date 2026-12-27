@@ -113,6 +113,8 @@ class StatusPill extends StatelessWidget {
       'present' || 'حاضر' => ('حاضر', t.success),
       'converted' => ('تم التحويل', t.success),
       'pending' || 'قيد المراجعة' => ('قيد المراجعة', t.caution),
+      'ending' || 'ending soon' || 'ينتهي قريباً' => ('ينتهي قريباً', t.caution),
+      'frozen' || 'مجمد' => ('مجمد', t.caution),
       'new' => ('جديد', const Color(0xFF3B82F6)),
       'contacted' => ('تم التواصل', const Color(0xFF8B5CF6)),
       'interested' => ('مهتم', t.caution),

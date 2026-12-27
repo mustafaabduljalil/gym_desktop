@@ -174,7 +174,13 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                   DataColumn(label: Text('')),
                 ],
                 rows: rows.map((m) {
-                  final status = (m['latest_status'] ?? '—').toString();
+                  final rawStatus = (m['latest_status'] ?? '—').toString();
+                  final endStr = (m['latest_end_date'] ?? '').toString();
+                  final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+                  final in7Str = DateTime.now().add(const Duration(days: 7)).toIso8601String().substring(0, 10);
+                  final status = (rawStatus.toLowerCase() == 'active' && endStr.isNotEmpty && endStr.compareTo(todayStr) >= 0 && endStr.compareTo(in7Str) <= 0)
+                      ? 'ending'
+                      : rawStatus;
                   final rem = (m['latest_remaining'] as num?)?.toDouble() ?? 0.0;
                   final memUuid = m['latest_membership_uuid']?.toString();
                   final clientUuid = m['sync_uuid']?.toString() ?? '';
