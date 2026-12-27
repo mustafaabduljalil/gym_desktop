@@ -610,20 +610,19 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const Text('الباقات والأسعار', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const Spacer(),
-              FilledButton.icon(
-                onPressed: () => _openPlanDialog(),
-                icon: const Icon(LucideIcons.plus, size: 16),
-                label: const Text('إضافة باقة'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('الباقات والأسعار', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const Spacer(),
+                  FilledButton.icon(
+                    onPressed: () => _openPlanDialog(),
+                    icon: const Icon(LucideIcons.plus, size: 16),
+                    label: const Text('إضافة باقة'),
+                  ),
+                ],
+              ),
               isEmpty: _plans.isEmpty,
               emptyText: 'لا توجد باقات.',
               child: DataTable(
@@ -807,10 +806,13 @@ class _FreezesScreenState extends ConsumerState<FreezesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('طلبات وسجل التجميد', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('طلبات وسجل التجميد', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                ],
+              ),
               isEmpty: _freezes.isEmpty,
               emptyText: 'لا توجد طلبات تجميد.',
               child: DataTable(

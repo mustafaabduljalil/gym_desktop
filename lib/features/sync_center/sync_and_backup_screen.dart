@@ -126,8 +126,8 @@ class _SyncAndBackupScreenState extends ConsumerState<SyncAndBackupScreen> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: t.sheet,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: t.rule),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: t.rule.withValues(alpha: 0.7)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

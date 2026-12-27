@@ -511,16 +511,15 @@ class _WorkTimesScreenState extends ConsumerState<WorkTimesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const Text('جدول الورديات (Work Times)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const Spacer(),
-              FilledButton.icon(onPressed: () => _openDialog(), icon: const Icon(LucideIcons.calendarClock, size: 16), label: const Text('إضافة وردية')),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('جدول الورديات (Work Times)', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const Spacer(),
+                  FilledButton.icon(onPressed: () => _openDialog(), icon: const Icon(LucideIcons.calendarClock, size: 16), label: const Text('إضافة وردية')),
+                ],
+              ),
               isEmpty: _rows.isEmpty,
               emptyText: 'لا توجد ورديات مسجلة.',
               child: DataTable(

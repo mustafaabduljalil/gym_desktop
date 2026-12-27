@@ -82,31 +82,29 @@ class _ExpenseCategoriesScreenState extends ConsumerState<ExpenseCategoriesScree
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const Text('فئات المصروفات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const Spacer(),
-              FilledButton.icon(onPressed: () => _openDialog(), icon: const Icon(LucideIcons.plus, size: 16), label: const Text('إضافة فئة')),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-              child: _rows.isEmpty
-                  ? Center(child: Text('لا توجد فئات مصروفات.', style: TextStyle(color: t.ink3)))
-                  : ListView.separated(
-                      itemCount: _rows.length,
-                      separatorBuilder: (_, __) => Divider(height: 1, color: t.rule),
-                      itemBuilder: (_, i) {
-                        final r = _rows[i];
-                        return ListTile(
-                          title: Text((r['name_ar'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                          subtitle: Text((r['name_en'] ?? '').toString()),
-                          trailing: IconButton(icon: const Icon(LucideIcons.pencil, size: 16), onPressed: () => _openDialog(r)),
-                        );
-                      },
-                    ),
+            child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('فئات المصروفات', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const Spacer(),
+                  FilledButton.icon(onPressed: () => _openDialog(), icon: const Icon(LucideIcons.plus, size: 16), label: const Text('إضافة فئة')),
+                ],
+              ),
+              isEmpty: _rows.isEmpty,
+              emptyText: 'لا توجد فئات مصروفات.',
+              child: ListView.separated(
+                itemCount: _rows.length,
+                separatorBuilder: (_, __) => Divider(height: 1, color: t.rule),
+                itemBuilder: (_, i) {
+                  final r = _rows[i];
+                  return ListTile(
+                    title: Text((r['name_ar'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text((r['name_en'] ?? '').toString()),
+                    trailing: IconButton(icon: const Icon(LucideIcons.pencil, size: 16), onPressed: () => _openDialog(r)),
+                  );
+                },
+              ),
             ),
           ),
         ],
