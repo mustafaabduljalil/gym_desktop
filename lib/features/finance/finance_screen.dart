@@ -202,6 +202,28 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           ],
                         ),
                       ),
+                      SizedBox(
+                        width: 135,
+                        height: 40,
+                        child: DropdownButtonFormField<int?>(
+                          initialValue: _pmFilter,
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.ink),
+                          decoration: const InputDecoration(
+                            contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                          ),
+                          items: const [
+                            DropdownMenuItem<int?>(value: null, child: Text('كل الدفع')),
+                            DropdownMenuItem<int?>(value: 1, child: Text('كاش')),
+                            DropdownMenuItem<int?>(value: 2, child: Text('إنستاباي')),
+                            DropdownMenuItem<int?>(value: 3, child: Text('محفظة')),
+                            DropdownMenuItem<int?>(value: 4, child: Text('تحويل بنكي')),
+                          ],
+                          onChanged: (v) {
+                            setState(() => _pmFilter = v);
+                            _load(resetPage: true);
+                          },
+                        ),
+                      ),
                     ],
                   ),
                 ],
