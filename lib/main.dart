@@ -4,6 +4,7 @@ import 'package:dumbbell_desktop/app/config/app_config.dart';
 import 'package:dumbbell_desktop/app/di/app_providers.dart';
 import 'package:dumbbell_desktop/app/theme/dumbbell_theme.dart';
 import 'package:dumbbell_desktop/core/database/local_database.dart';
+import 'package:dumbbell_desktop/core/services/auto_update_service.dart';
 import 'package:dumbbell_desktop/core/services/windows_shortcut_service.dart';
 import 'package:dumbbell_desktop/features/onboarding/activation_screen.dart';
 import 'package:dumbbell_desktop/features/onboarding/staff_login_screen.dart';
@@ -117,6 +118,7 @@ class _DumbbellDesktopAppState extends ConsumerState<DumbbellDesktopApp> {
       }
 
       ref.read(isActivatedProvider.notifier).state = isActivated;
+      AutoUpdateService.instance.scheduleSilentCheck(db);
       if (isActivated) {
         ref.read(currentUserProvider.notifier).state =
             await ref.read(gymRepositoryProvider).restoreLoggedInUser();
