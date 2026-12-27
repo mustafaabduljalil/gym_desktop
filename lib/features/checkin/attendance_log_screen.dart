@@ -58,50 +58,69 @@ class _AttendanceLogScreenState extends ConsumerState<AttendanceLogScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (_) => _load(resetPage: true),
-                  decoration: const InputDecoration(
-                    hintText: 'بحث باسم العضو أو الكود أو الهاتف...',
-                    prefixIcon: Icon(LucideIcons.search, size: 18),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime.now(),
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2035),
-                  );
-                  if (picked != null) {
-                    setState(() => _dateIso = picked.toIso8601String().substring(0, 10));
-                    _load();
-                  }
-                },
-                icon: const Icon(LucideIcons.calendar, size: 16),
-                label: Text(_dateIso ?? 'كل التواريخ'),
-              ),
-              if (_dateIso != null) ...[
-                const SizedBox(width: 6),
-                IconButton(
-                  icon: const Icon(LucideIcons.x, size: 16),
-                  onPressed: () {
-                    setState(() => _dateIso = null);
-                    _load();
-                  },
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  const Text('سجل الحضور', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 240,
+                        height: 40,
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: (_) => _load(resetPage: true),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                          decoration: InputDecoration(
+                            hintText: 'الاسم أو الكود أو الهاتف...',
+                            hintStyle: TextStyle(fontSize: 12, color: t.ink3),
+                            prefixIcon: Icon(LucideIcons.search, size: 15, color: t.ink3),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                          ),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: DateTime.now(),
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2035),
+                          );
+                          if (picked != null) {
+                            setState(() => _dateIso = picked.toIso8601String().substring(0, 10));
+                            _load();
+                          }
+                        },
+                        icon: const Icon(LucideIcons.calendar, size: 15),
+                        label: Text(_dateIso ?? 'كل التواريخ'),
+                      ),
+                      if (_dateIso != null)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () {
+                            setState(() => _dateIso = null);
+                            _load();
+                          },
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(color: t.paper, shape: BoxShape.circle),
+                            child: Icon(LucideIcons.x, size: 15, color: t.ink2),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
               isEmpty: _rows.isEmpty,
               emptyText: 'لا توجد سجلات حضور.',
               child: DataTable(

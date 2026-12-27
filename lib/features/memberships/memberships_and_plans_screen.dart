@@ -278,47 +278,87 @@ class _MembershipsScreenState extends ConsumerState<MembershipsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (_) => _load(resetPage: true),
-                  decoration: const InputDecoration(
-                    hintText: 'بحث باسم العضو أو الهاتف أو كود الاشتراك...',
-                    prefixIcon: Icon(LucideIcons.search, size: 18),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 160,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _statusFilter,
-                  decoration: const InputDecoration(labelText: 'الحالة'),
-                  items: const [
-                    DropdownMenuItem(value: 'all', child: Text('الكل')),
-                    DropdownMenuItem(value: 'active', child: Text('نشط')),
-                    DropdownMenuItem(value: 'expired', child: Text('منتهي')),
-                    DropdownMenuItem(value: 'cancelled', child: Text('ملغي')),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _statusFilter = v ?? 'all');
-                    _load(resetPage: true);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton.icon(
-                onPressed: () => showAddMembershipModal(context, ref),
-                icon: const Icon(LucideIcons.plus, size: 16),
-                label: const Text('إضافة اشتراك'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('الاشتراكات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                      const SizedBox(width: 12),
+                      FilledButton.icon(
+                        onPressed: () => showAddMembershipModal(context, ref),
+                        icon: const Icon(LucideIcons.plus, size: 15),
+                        label: const Text('إضافة اشتراك'),
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 240,
+                        height: 40,
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: (_) => _load(resetPage: true),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                          decoration: InputDecoration(
+                            hintText: 'العضو أو الهاتف أو كود الاشتراك...',
+                            hintStyle: TextStyle(fontSize: 12, color: t.ink3),
+                            prefixIcon: Icon(LucideIcons.search, size: 15, color: t.ink3),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: t.paper, borderRadius: BorderRadius.circular(999)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final opt in const [
+                              ('all', 'الكل'),
+                              ('active', 'نشط'),
+                              ('expired', 'منتهي'),
+                              ('cancelled', 'ملغي'),
+                            ])
+                              InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () {
+                                  setState(() => _statusFilter = opt.$1);
+                                  _load(resetPage: true);
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: _statusFilter == opt.$1 ? t.accent : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    opt.$2,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: _statusFilter == opt.$1 ? FontWeight.w800 : FontWeight.w700,
+                                      color: _statusFilter == opt.$1 ? t.accentInk : t.ink2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
               isEmpty: _rows.isEmpty,
               emptyText: 'لا توجد اشتراكات مطابقة.',
               child: DataTable(

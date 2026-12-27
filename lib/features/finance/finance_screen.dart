@@ -125,63 +125,87 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (_) => _load(resetPage: true),
-                  decoration: const InputDecoration(hintText: 'بحث باسم العضو أو البيان...', prefixIcon: Icon(LucideIcons.search, size: 18)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 150,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _typeFilter,
-                  decoration: const InputDecoration(labelText: 'النوع'),
-                  items: const [
-                    DropdownMenuItem(value: 'all', child: Text('الكل')),
-                    DropdownMenuItem(value: 'upfront', child: Text('اشتراك جديد')),
-                    DropdownMenuItem(value: 'installment', child: Text('تحصيل قسط')),
-                    DropdownMenuItem(value: 'expense', child: Text('مصروف')),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _typeFilter = v ?? 'all');
-                    _load(resetPage: true);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 150,
-                child: DropdownButtonFormField<int?>(
-                  initialValue: _pmFilter,
-                  decoration: const InputDecoration(labelText: 'الدفع'),
-                  items: const [
-                    DropdownMenuItem<int?>(value: null, child: Text('الكل')),
-                    DropdownMenuItem<int?>(value: 1, child: Text('كاش')),
-                    DropdownMenuItem<int?>(value: 2, child: Text('إنستاباي')),
-                    DropdownMenuItem<int?>(value: 3, child: Text('محفظة')),
-                    DropdownMenuItem<int?>(value: 4, child: Text('تحويل بنكي')),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _pmFilter = v);
-                    _load(resetPage: true);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton.icon(
-                onPressed: _addExpenseDialog,
-                icon: const Icon(LucideIcons.circleMinus, size: 16),
-                label: const Text('تسجيل مصروف'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('الحركات المالية', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                      const SizedBox(width: 12),
+                      FilledButton.icon(
+                        onPressed: _addExpenseDialog,
+                        icon: const Icon(LucideIcons.circleMinus, size: 15),
+                        label: const Text('تسجيل مصروف'),
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 220,
+                        height: 40,
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: (_) => _load(resetPage: true),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                          decoration: InputDecoration(
+                            hintText: 'العضو أو البيان...',
+                            hintStyle: TextStyle(fontSize: 12, color: t.ink3),
+                            prefixIcon: Icon(LucideIcons.search, size: 15, color: t.ink3),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: t.paper, borderRadius: BorderRadius.circular(999)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final opt in const [
+                              ('all', 'الكل'),
+                              ('upfront', 'اشتراك'),
+                              ('installment', 'أقساط'),
+                              ('expense', 'مصروفات'),
+                            ])
+                              InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () {
+                                  setState(() => _typeFilter = opt.$1);
+                                  _load(resetPage: true);
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: _typeFilter == opt.$1 ? t.accent : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    opt.$2,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: _typeFilter == opt.$1 ? FontWeight.w800 : FontWeight.w700,
+                                      color: _typeFilter == opt.$1 ? t.accentInk : t.ink2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
               isEmpty: _transactions.isEmpty,
               emptyText: 'لا توجد حركات مالية بعد.',
               child: DataTable(
