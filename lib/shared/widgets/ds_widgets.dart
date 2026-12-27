@@ -35,6 +35,55 @@ class DumbbellPanel extends StatelessWidget {
   }
 }
 
+/// Web-parity full-width table container (`bg-sheet`, `rounded-[28px]`, horizontal scroll only when narrow).
+class DumbbellTableShell extends StatelessWidget {
+  const DumbbellTableShell({
+    super.key,
+    required this.child,
+    this.isEmpty = false,
+    this.emptyText = 'لا توجد بيانات.',
+  });
+
+  final Widget child;
+  final bool isEmpty;
+  final String emptyText;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: t.sheet,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: t.rule.withValues(alpha: 0.65)),
+      ),
+      child: isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(emptyText, style: TextStyle(color: t.ink3, fontWeight: FontWeight.w600)),
+              ),
+            )
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                      child: child,
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
 /// Exact Dumbbell Web Design System Status Badge Pill (`rounded-full`, tinted fill + dot).
 class StatusPill extends StatelessWidget {
   const StatusPill({super.key, required this.status});

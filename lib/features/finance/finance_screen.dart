@@ -181,16 +181,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: t.sheet,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: t.rule),
-              ),
-              child: _transactions.isEmpty
-                  ? Center(child: Text('لا توجد حركات مالية بعد.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              isEmpty: _transactions.isEmpty,
+              emptyText: 'لا توجد حركات مالية بعد.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('التاريخ')),
                           DataColumn(label: Text('النوع')),
@@ -215,7 +209,6 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           ]);
                         }).toList(),
                       ),
-                    ),
             ),
           ),
           PaginationBar(

@@ -269,26 +269,26 @@ class DumbbellTheme {
         ),
       ),
       dataTableTheme: DataTableThemeData(
-        headingRowColor: WidgetStatePropertyAll(tokens.paper),
-        headingRowHeight: 46,
-        dataRowMinHeight: 52,
-        dataRowMaxHeight: 60,
-        horizontalMargin: 20,
-        columnSpacing: 22,
-        dividerThickness: 0.8,
+        headingRowColor: const WidgetStatePropertyAll(Colors.transparent),
+        headingRowHeight: 44,
+        dataRowMinHeight: 58,
+        dataRowMaxHeight: 68,
+        horizontalMargin: 24,
+        columnSpacing: 24,
+        dividerThickness: 0.7,
         headingTextStyle: GoogleFonts.cairo(
           fontSize: 12,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           color: tokens.ink3,
         ),
         dataTextStyle: GoogleFonts.cairo(
-          fontSize: 13,
+          fontSize: 13.5,
           fontWeight: FontWeight.w600,
           color: tokens.ink,
         ),
         dataRowColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.hovered)) {
-            return tokens.paper.withValues(alpha: 0.75);
+            return tokens.paper.withValues(alpha: 0.65);
           }
           return Colors.transparent;
         }),

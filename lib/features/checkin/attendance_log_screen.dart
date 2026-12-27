@@ -101,30 +101,27 @@ class _AttendanceLogScreenState extends ConsumerState<AttendanceLogScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
-              child: _rows.isEmpty
-                  ? Center(child: Text('لا توجد سجلات حضور.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
-                        columns: const [
-                          DataColumn(label: Text('الوقت')),
-                          DataColumn(label: Text('العضو')),
-                          DataColumn(label: Text('الكود')),
-                          DataColumn(label: Text('الاشتراك')),
-                          DataColumn(label: Text('الطريقة')),
-                        ],
-                        rows: _rows.map((r) {
-                          return DataRow(cells: [
-                            DataCell(Text(fmtShortDateTime(r['check_in_time']))),
-                            DataCell(Text((r['full_name'] ?? '—').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
-                            DataCell(Text((r['client_code'] ?? '—').toString(), style: const TextStyle(fontFamily: 'monospace'))),
-                            DataCell(Text((r['membership_code'] ?? '—').toString())),
-                            DataCell(Text((r['check_in_method'] ?? 'manual').toString())),
-                          ]);
-                        }).toList(),
-                      ),
-                    ),
+            child: DumbbellTableShell(
+              isEmpty: _rows.isEmpty,
+              emptyText: 'لا توجد سجلات حضور.',
+              child: DataTable(
+                columns: const [
+                  DataColumn(label: Text('الوقت')),
+                  DataColumn(label: Text('العضو')),
+                  DataColumn(label: Text('الكود')),
+                  DataColumn(label: Text('الاشتراك')),
+                  DataColumn(label: Text('الطريقة')),
+                ],
+                rows: _rows.map((r) {
+                  return DataRow(cells: [
+                    DataCell(Text(fmtShortDateTime(r['check_in_time']))),
+                    DataCell(Text((r['full_name'] ?? '—').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
+                    DataCell(Text((r['client_code'] ?? '—').toString(), style: const TextStyle(fontFamily: 'monospace'))),
+                    DataCell(Text((r['membership_code'] ?? '—').toString())),
+                    DataCell(Text((r['check_in_method'] ?? 'manual').toString())),
+                  ]);
+                }).toList(),
+              ),
             ),
           ),
           PaginationBar(
