@@ -325,7 +325,7 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
         if (sidebarMode == SidebarMode.hover) setState(() => _hoveringRail = false);
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 240),
+        duration: const Duration(milliseconds: 120),
         curve: Curves.easeOutCubic,
         width: wide ? 284 : 96,
         color: t.paper,

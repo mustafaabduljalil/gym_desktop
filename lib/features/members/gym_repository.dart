@@ -112,13 +112,17 @@ class GymRepository {
     if (q.isEmpty) {
       return db.db.rawQuery('''
         SELECT c.*,
-          (SELECT m.sync_uuid FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_membership_uuid,
-          (SELECT m.code FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_membership_code,
-          (SELECT m.status FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_status,
-          (SELECT m.adjusted_end_date FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_end_date,
-          (SELECT m.remaining_amount FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_remaining,
-          (SELECT p.name FROM memberships m LEFT JOIN membership_plans p ON p.sync_uuid = m.membership_plan_uuid WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_plan_name
+          lm.sync_uuid AS latest_membership_uuid,
+          lm.code AS latest_membership_code,
+          lm.status AS latest_status,
+          lm.adjusted_end_date AS latest_end_date,
+          lm.remaining_amount AS latest_remaining,
+          lp.name AS latest_plan_name
         FROM clients c
+        LEFT JOIN memberships lm ON lm.id = (
+          SELECT m.id FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1
+        )
+        LEFT JOIN membership_plans lp ON lp.sync_uuid = lm.membership_plan_uuid
         ORDER BY c.id DESC
         LIMIT ? OFFSET ?
       ''', [limit, offset]);
@@ -128,14 +132,18 @@ class GymRepository {
     try {
       return await db.db.rawQuery('''
         SELECT c.*,
-          (SELECT m.sync_uuid FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_membership_uuid,
-          (SELECT m.code FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_membership_code,
-          (SELECT m.status FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_status,
-          (SELECT m.adjusted_end_date FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_end_date,
-          (SELECT m.remaining_amount FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_remaining,
-          (SELECT p.name FROM memberships m LEFT JOIN membership_plans p ON p.sync_uuid = m.membership_plan_uuid WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1) AS latest_plan_name
+          lm.sync_uuid AS latest_membership_uuid,
+          lm.code AS latest_membership_code,
+          lm.status AS latest_status,
+          lm.adjusted_end_date AS latest_end_date,
+          lm.remaining_amount AS latest_remaining,
+          lp.name AS latest_plan_name
         FROM clients c
         JOIN clients_fts f ON f.rowid = c.id
+        LEFT JOIN memberships lm ON lm.id = (
+          SELECT m.id FROM memberships m WHERE m.client_uuid = c.sync_uuid ORDER BY m.adjusted_end_date DESC LIMIT 1
+        )
+        LEFT JOIN membership_plans lp ON lp.sync_uuid = lm.membership_plan_uuid
         WHERE clients_fts MATCH ?
         LIMIT ? OFFSET ?
       ''', ['$sanitized*', limit, offset]);
