@@ -58,45 +58,46 @@ class _ActivityLogsScreenState extends ConsumerState<ActivityLogsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (_) => _load(resetPage: true),
-                  decoration: const InputDecoration(
-                    hintText: 'بحث باسم الموظف أو تفاصيل العملية...',
-                    prefixIcon: Icon(LucideIcons.search, size: 18),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 180,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _action,
-                  decoration: const InputDecoration(labelText: 'نوع الحدث'),
-                  items: const [
-                    DropdownMenuItem(value: 'all', child: Text('الكل')),
-                    DropdownMenuItem(value: 'login', child: Text('تسجيل دخول')),
-                    DropdownMenuItem(value: 'logout', child: Text('تسجيل خروج')),
-                    DropdownMenuItem(value: 'login_failed', child: Text('دخول فاشل')),
-                    DropdownMenuItem(value: 'create_member', child: Text('تسجيل عضو')),
-                    DropdownMenuItem(value: 'create_membership', child: Text('تفعيل اشتراك')),
-                    DropdownMenuItem(value: 'collect_balance', child: Text('تحصيل متبقي')),
-                    DropdownMenuItem(value: 'record_expense', child: Text('تسجيل مصروف')),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _action = v ?? 'all');
-                    _load(resetPage: true);
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('سجل النشاط', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (_) => _load(resetPage: true),
+                      decoration: const InputDecoration(
+                        hintText: 'بحث باسم الموظف أو تفاصيل العملية...',
+                        prefixIcon: Icon(LucideIcons.search, size: 18),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 180,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _action,
+                      decoration: const InputDecoration(labelText: 'نوع الحدث'),
+                      items: const [
+                        DropdownMenuItem(value: 'all', child: Text('الكل')),
+                        DropdownMenuItem(value: 'login', child: Text('تسجيل دخول')),
+                        DropdownMenuItem(value: 'logout', child: Text('تسجيل خروج')),
+                        DropdownMenuItem(value: 'login_failed', child: Text('دخول فاشل')),
+                        DropdownMenuItem(value: 'create_member', child: Text('تسجيل عضو')),
+                        DropdownMenuItem(value: 'create_membership', child: Text('تفعيل اشتراك')),
+                        DropdownMenuItem(value: 'collect_balance', child: Text('تحصيل متبقي')),
+                        DropdownMenuItem(value: 'record_expense', child: Text('تسجيل مصروف')),
+                      ],
+                      onChanged: (v) {
+                        setState(() => _action = v ?? 'all');
+                        _load(resetPage: true);
+                      },
+                    ),
+                  ),
+                ],
+              ),
               isEmpty: _logs.isEmpty,
               emptyText: 'لا توجد سجلات نشاط بعد.',
               child: DataTable(

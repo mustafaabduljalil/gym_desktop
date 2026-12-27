@@ -157,25 +157,26 @@ class _InvitationsScreenState extends ConsumerState<InvitationsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (_) => _load(),
-                  decoration: const InputDecoration(
-                    hintText: 'بحث بكود الدعوة أو اسم العضو أو الضيف...',
-                    prefixIcon: Icon(LucideIcons.search, size: 18),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton.icon(onPressed: _openCreateDialog, icon: const Icon(LucideIcons.ticket, size: 16), label: const Text('إصدار دعوة')),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('الدعوات', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (_) => _load(),
+                      decoration: const InputDecoration(
+                        hintText: 'بحث بكود الدعوة أو اسم العضو أو الضيف...',
+                        prefixIcon: Icon(LucideIcons.search, size: 18),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  FilledButton.icon(onPressed: _openCreateDialog, icon: const Icon(LucideIcons.ticket, size: 16), label: const Text('إصدار دعوة')),
+                ],
+              ),
               isEmpty: _rows.isEmpty,
               emptyText: 'لا توجد دعوات.',
               child: DataTable(
@@ -320,41 +321,42 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (_) => _load(),
-                  decoration: const InputDecoration(hintText: 'بحث بالاسم أو الهاتف...', prefixIcon: Icon(LucideIcons.search, size: 18)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 160,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _status,
-                  decoration: const InputDecoration(labelText: 'الحالة'),
-                  items: const [
-                    DropdownMenuItem(value: 'all', child: Text('الكل')),
-                    DropdownMenuItem(value: 'new', child: Text('جديد')),
-                    DropdownMenuItem(value: 'contacted', child: Text('تم التواصل')),
-                    DropdownMenuItem(value: 'interested', child: Text('مهتم')),
-                    DropdownMenuItem(value: 'converted', child: Text('تم التحويل')),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _status = v ?? 'all');
-                    _load();
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton.icon(onPressed: () => _openLeadDialog(), icon: const Icon(LucideIcons.plus, size: 16), label: const Text('إضافة عميل محتمل')),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('العملاء المحتملون', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (_) => _load(),
+                      decoration: const InputDecoration(hintText: 'بحث بالاسم أو الهاتف...', prefixIcon: Icon(LucideIcons.search, size: 18)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 160,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _status,
+                      decoration: const InputDecoration(labelText: 'الحالة'),
+                      items: const [
+                        DropdownMenuItem(value: 'all', child: Text('الكل')),
+                        DropdownMenuItem(value: 'new', child: Text('جديد')),
+                        DropdownMenuItem(value: 'contacted', child: Text('تم التواصل')),
+                        DropdownMenuItem(value: 'interested', child: Text('مهتم')),
+                        DropdownMenuItem(value: 'converted', child: Text('تم التحويل')),
+                      ],
+                      onChanged: (v) {
+                        setState(() => _status = v ?? 'all');
+                        _load();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  FilledButton.icon(onPressed: () => _openLeadDialog(), icon: const Icon(LucideIcons.plus, size: 16), label: const Text('إضافة عميل محتمل')),
+                ],
+              ),
               isEmpty: _rows.isEmpty,
               emptyText: 'لا يوجد عملاء محتملون.',
               child: DataTable(

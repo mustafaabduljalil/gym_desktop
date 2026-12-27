@@ -136,46 +136,45 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (_) => _load(),
-                  decoration: const InputDecoration(hintText: 'بحث باسم الموظف أو الهاتف...', prefixIcon: Icon(LucideIcons.search, size: 18)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 170,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _roleGroup,
-                  decoration: const InputDecoration(labelText: 'الفئة'),
-                  items: const [
-                    DropdownMenuItem(value: 'all', child: Text('الكل')),
-                    DropdownMenuItem(value: 'coaches', child: Text('المدربون')),
-                    DropdownMenuItem(value: 'sales', child: Text('المبيعات')),
-                    DropdownMenuItem(value: 'managers', child: Text('المديرون')),
-                    DropdownMenuItem(value: 'workers', child: Text('العاملون')),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _roleGroup = v ?? 'all');
-                    _load();
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton.icon(onPressed: () => _openDialog(), icon: const Icon(LucideIcons.userPlus, size: 16), label: const Text('إضافة موظف')),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
-            child: DumbbellPanel(
-              padding: EdgeInsets.zero,
-              child: _users.isEmpty
-                  ? Center(child: Text('لا يوجد موظفون.', style: TextStyle(color: t.ink3)))
-                  : SingleChildScrollView(
-                      child: DataTable(
+            child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('فريق العمل والموظفون', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (_) => _load(),
+                      decoration: const InputDecoration(hintText: 'بحث باسم الموظف أو الهاتف...', prefixIcon: Icon(LucideIcons.search, size: 18)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 170,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _roleGroup,
+                      decoration: const InputDecoration(labelText: 'الفئة'),
+                      items: const [
+                        DropdownMenuItem(value: 'all', child: Text('الكل')),
+                        DropdownMenuItem(value: 'coaches', child: Text('المدربون')),
+                        DropdownMenuItem(value: 'sales', child: Text('المبيعات')),
+                        DropdownMenuItem(value: 'managers', child: Text('المديرون')),
+                        DropdownMenuItem(value: 'workers', child: Text('العاملون')),
+                      ],
+                      onChanged: (v) {
+                        setState(() => _roleGroup = v ?? 'all');
+                        _load();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  FilledButton.icon(onPressed: () => _openDialog(), icon: const Icon(LucideIcons.userPlus, size: 16), label: const Text('إضافة موظف')),
+                ],
+              ),
+              isEmpty: _users.isEmpty,
+              emptyText: 'لا يوجد موظفون.',
+              child: DataTable(
                         columns: const [
                           DataColumn(label: Text('الاسم')),
                           DataColumn(label: Text('الهاتف')),
@@ -200,7 +199,6 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                           ]);
                         }).toList(),
                       ),
-                    ),
             ),
           ),
         ],
@@ -290,16 +288,15 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const Text('حضور وانصراف الموظفين', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const Spacer(),
-              FilledButton.icon(onPressed: _openCheckInDialog, icon: const Icon(LucideIcons.fingerprint, size: 16), label: const Text('تسجيل حضور موظف')),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('حضور وانصراف الموظفين', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const Spacer(),
+                  FilledButton.icon(onPressed: _openCheckInDialog, icon: const Icon(LucideIcons.fingerprint, size: 16), label: const Text('تسجيل حضور موظف')),
+                ],
+              ),
               isEmpty: _rows.isEmpty,
               emptyText: 'لا توجد سجلات حضور موظفين.',
               child: DataTable(
@@ -442,16 +439,15 @@ class _VacationsScreenState extends ConsumerState<VacationsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const Text('إجازات الموظفين', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const Spacer(),
-              FilledButton.icon(onPressed: _openAdd, icon: const Icon(LucideIcons.plus, size: 16), label: const Text('تسجيل إجازة')),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('إجازات الموظفين', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const Spacer(),
+                  FilledButton.icon(onPressed: _openAdd, icon: const Icon(LucideIcons.plus, size: 16), label: const Text('تسجيل إجازة')),
+                ],
+              ),
               isEmpty: _rows.isEmpty,
               emptyText: 'لا توجد إجازات.',
               child: DataTable(
@@ -621,6 +617,13 @@ class _CashAdvancesAndPenaltiesScreenState extends ConsumerState<CashAdvancesAnd
               child: TabBarView(
                 children: [
                   DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('السلف النقدية', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const Spacer(),
+                  OutlinedButton.icon(onPressed: () => _addItem(isPenalty: false), icon: const Icon(LucideIcons.banknote, size: 16), label: const Text('سلفة جديدة')),
+                ],
+              ),
               isEmpty: _advances.isEmpty,
               emptyText: 'لا توجد سلف.',
               child: DataTable(
@@ -634,6 +637,13 @@ class _CashAdvancesAndPenaltiesScreenState extends ConsumerState<CashAdvancesAnd
                             ),
             ),
                   DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('الجزاءات والخصومات', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const Spacer(),
+                  FilledButton.icon(onPressed: () => _addItem(isPenalty: true), icon: const Icon(LucideIcons.triangleAlert, size: 16), label: const Text('جزاء جديد')),
+                ],
+              ),
               isEmpty: _penalties.isEmpty,
               emptyText: 'لا توجد جزاءات.',
               child: DataTable(

@@ -38,57 +38,53 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const Text('التقرير المالي للموظفين وإيراد المدربين', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const Spacer(),
-              SizedBox(
-                width: 150,
-                child: TextFormField(
-                  initialValue: _monthPrefix,
-                  decoration: const InputDecoration(labelText: 'الشهر (YYYY-MM)', prefixIcon: Icon(LucideIcons.calendar, size: 16)),
-                  onChanged: (v) {
-                    if (RegExp(r'^\d{4}-\d{2}$').hasMatch(v.trim())) {
-                      _monthPrefix = v.trim();
-                      _load();
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.rule)),
+            child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('التقرير المالي للموظفين وإيراد المدربين', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const Spacer(),
+                  SizedBox(
+                    width: 150,
+                    child: TextFormField(
+                      initialValue: _monthPrefix,
+                      decoration: const InputDecoration(labelText: 'الشهر (YYYY-MM)', prefixIcon: Icon(LucideIcons.calendar, size: 16)),
+                      onChanged: (v) {
+                        if (RegExp(r'^\d{4}-\d{2}$').hasMatch(v.trim())) {
+                          _monthPrefix = v.trim();
+                          _load();
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              isEmpty: !_loading && _rows.isEmpty,
+              emptyText: 'لا توجد بيانات موظفين.',
               child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _rows.isEmpty
-                      ? Center(child: Text('لا توجد بيانات موظفين.', style: TextStyle(color: t.ink3)))
-                      : SingleChildScrollView(
-                          child: DataTable(
-                            columns: const [
-                              DataColumn(label: Text('الموظف')),
-                              DataColumn(label: Text('الراتب الأساسي')),
-                              DataColumn(label: Text('السلف')),
-                              DataColumn(label: Text('الجزاءات')),
-                              DataColumn(label: Text('الصافي المستحق')),
-                              DataColumn(label: Text('اشتراكات المدرب')),
-                              DataColumn(label: Text('إيراد المدرب')),
-                            ],
-                            rows: _rows.map((r) {
-                              return DataRow(cells: [
-                                DataCell(Text((r['name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
-                                DataCell(Text('${(r['salary'] as double).toStringAsFixed(0)} ج.م')),
-                                DataCell(Text('${(r['advances'] as double).toStringAsFixed(0)} ج.م')),
-                                DataCell(Text('${(r['penalties'] as double).toStringAsFixed(0)} ج.م', style: TextStyle(color: t.danger))),
-                                DataCell(Text('${(r['net_salary'] as double).toStringAsFixed(0)} ج.م', style: TextStyle(color: t.success, fontWeight: FontWeight.w800))),
-                                DataCell(Text('${r['trainer_memberships']}')),
-                                DataCell(Text('${(r['trainer_revenue'] as double).toStringAsFixed(0)} ج.م')),
-                              ]);
-                            }).toList(),
-                          ),
-                        ),
+                  ? const Center(child: Padding(padding: EdgeInsets.all(48), child: CircularProgressIndicator()))
+                  : DataTable(
+                      columns: const [
+                        DataColumn(label: Text('الموظف')),
+                        DataColumn(label: Text('الراتب الأساسي')),
+                        DataColumn(label: Text('السلف')),
+                        DataColumn(label: Text('الجزاءات')),
+                        DataColumn(label: Text('الصافي المستحق')),
+                        DataColumn(label: Text('اشتراكات المدرب')),
+                        DataColumn(label: Text('إيراد المدرب')),
+                      ],
+                      rows: _rows.map((r) {
+                        return DataRow(cells: [
+                          DataCell(Text((r['name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700))),
+                          DataCell(Text('${(r['salary'] as double).toStringAsFixed(0)} ج.م')),
+                          DataCell(Text('${(r['advances'] as double).toStringAsFixed(0)} ج.م')),
+                          DataCell(Text('${(r['penalties'] as double).toStringAsFixed(0)} ج.م', style: TextStyle(color: t.danger))),
+                          DataCell(Text('${(r['net_salary'] as double).toStringAsFixed(0)} ج.م', style: TextStyle(color: t.success, fontWeight: FontWeight.w800))),
+                          DataCell(Text('${r['trainer_memberships']}')),
+                          DataCell(Text('${(r['trainer_revenue'] as double).toStringAsFixed(0)} ج.م')),
+                        ]);
+                      }).toList(),
+                    ),
             ),
           ),
         ],

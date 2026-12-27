@@ -68,6 +68,8 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
   bool _hoveringRail = false;
   String? _openSectionId;
   List<String> _favKeys = [];
+  String? _branchName;
+  String? _loadedBranchUuid;
 
   OverlayEntry? _flyoutEntry;
   Timer? _flyoutCloseTimer;
@@ -99,16 +101,42 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
     final db = ref.read(localDatabaseProvider);
     final modeStr = await db.getState('sidebar_mode');
     final favJson = await db.getState('sidebar_favs');
+    final branchUuid = ref.read(deviceBranchUuidProvider) ?? ref.read(currentUserProvider)?['branch_uuid']?.toString();
+    String? branchName;
+    if (branchUuid != null && branchUuid.isNotEmpty) {
+      final rows = await db.db.query('branches', columns: ['name'], where: 'sync_uuid = ?', whereArgs: [branchUuid], limit: 1);
+      if (rows.isNotEmpty) {
+        branchName = rows.first['name']?.toString();
+      }
+    }
     if (!mounted) return;
     if (modeStr == 'expanded' || modeStr == 'hover' || modeStr == 'collapsed') {
       ref.read(sidebarModeProvider.notifier).state = modeStr!;
     }
     setState(() {
+      _loadedBranchUuid = branchUuid;
+      _branchName = branchName;
       if (favJson != null && favJson.isNotEmpty) {
         try {
           _favKeys = (jsonDecode(favJson) as List).map((e) => e.toString()).toList();
         } catch (_) {}
       }
+    });
+  }
+
+  Future<void> _loadBranchName(String branchUuid) async {
+    if (branchUuid == _loadedBranchUuid) return;
+    _loadedBranchUuid = branchUuid;
+    final rows = await ref.read(localDatabaseProvider).db.query(
+          'branches',
+          columns: ['name'],
+          where: 'sync_uuid = ?',
+          whereArgs: [branchUuid],
+          limit: 1,
+        );
+    if (!mounted) return;
+    setState(() {
+      _branchName = rows.isNotEmpty ? rows.first['name']?.toString() : null;
     });
   }
 
@@ -311,6 +339,10 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
     final gymLogoUrl = ref.watch(gymLogoUrlProvider);
     final mode = ref.watch(desktopModeProvider);
     final currentUser = ref.watch(currentUserProvider);
+    final activeBranchUuid = ref.watch(deviceBranchUuidProvider) ?? currentUser?['branch_uuid']?.toString();
+    if (activeBranchUuid != null && activeBranchUuid.isNotEmpty && activeBranchUuid != _loadedBranchUuid) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadBranchName(activeBranchUuid));
+    }
     final sidebarMode = _currentMode();
     final wide = _isWide;
     final hasSettings = widget.sections.any((s) => s.id == 'settings');
@@ -361,7 +393,11 @@ class _DumbbellSidebarState extends ConsumerState<DumbbellSidebar> {
                             style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16),
                           ),
                           Text(
-                            mode == 'sync' ? 'متصل بالسحابة' : 'نسخة مستقلة',
+                            (_branchName != null && _branchName!.isNotEmpty)
+                                ? 'فرع · $_branchName'
+                                : (mode == 'sync' ? 'متصل بالسحابة' : 'نسخة مستقلة'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: t.ink3, fontSize: 11.5, fontWeight: FontWeight.w700),
                           ),
                         ],

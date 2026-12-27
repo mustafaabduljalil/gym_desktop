@@ -120,16 +120,15 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const Text('إدارة الفروع', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const Spacer(),
-              FilledButton.icon(onPressed: () => _openDialog(), icon: const Icon(LucideIcons.plus, size: 16), label: const Text('إضافة فرع')),
-            ],
-          ),
-          const SizedBox(height: 16),
           Expanded(
             child: DumbbellTableShell(
+              header: Row(
+                children: [
+                  Text('إدارة الفروع', style: TextStyle(color: t.ink, fontWeight: FontWeight.w900, fontSize: 16)),
+                  const Spacer(),
+                  FilledButton.icon(onPressed: () => _openDialog(), icon: const Icon(LucideIcons.plus, size: 16), label: const Text('إضافة فرع')),
+                ],
+              ),
               isEmpty: _branches.isEmpty,
               emptyText: 'لا توجد فروع.',
               child: DataTable(
