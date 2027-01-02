@@ -17,26 +17,34 @@ class GymRepository {
   Future<Map<String, dynamic>> getDashboardMetrics() async {
     final now = DateTime.now();
     final today = now.toIso8601String().substring(0, 10);
-    final tomorrow = now.add(const Duration(days: 1)).toIso8601String().substring(0, 10);
     final in7Days = now.add(const Duration(days: 7)).toIso8601String().substring(0, 10);
+    final oneHourDt = now.subtract(const Duration(hours: 1));
+    final oneHourAgo =
+        '${oneHourDt.year}-${oneHourDt.month.toString().padLeft(2, '0')}-${oneHourDt.day.toString().padLeft(2, '0')} '
+        '${oneHourDt.hour.toString().padLeft(2, '0')}:${oneHourDt.minute.toString().padLeft(2, '0')}:${oneHourDt.second.toString().padLeft(2, '0')}';
 
-    final oneHourAgo = now.subtract(const Duration(hours: 1)).toIso8601String();
+    final branchUuid = (await db.getState('device_branch_uuid'))?.trim() ?? '';
+    final hasBranch = branchUuid.isNotEmpty;
+    final bWhere = hasBranch ? ' AND branch_uuid = ?' : '';
+    final bJoinCi = hasBranch ? ' AND ci.branch_uuid = ?' : '';
+    final bJoinM = hasBranch ? ' AND m.branch_uuid = ?' : '';
+
     final occupancyRows = await db.db.rawQuery(
-      "SELECT COUNT(*) AS cnt FROM check_ins WHERE (check_out_time IS NULL OR check_out_time = '') AND check_in_time >= ?",
-      [oneHourAgo],
+      "SELECT COUNT(*) AS cnt FROM check_ins WHERE (check_out_time IS NULL OR check_out_time = '') AND replace(check_in_time, 'T', ' ') >= ?$bWhere",
+      [oneHourAgo, if (hasBranch) branchUuid],
     );
     final hourlyRows = await db.db.rawQuery('''
       SELECT CAST(substr(check_in_time, 12, 2) AS INTEGER) AS hr, COUNT(*) AS cnt
       FROM check_ins
-      WHERE check_in_time >= ? AND check_in_time < ?
+      WHERE substr(check_in_time, 1, 10) = ?$bWhere
       GROUP BY hr
-    ''', [today, tomorrow]);
+    ''', [today, if (hasBranch) branchUuid]);
     final hourlyCheckins = <int, int>{
       for (final r in hourlyRows) ((r['hr'] as num?)?.toInt() ?? 0): ((r['cnt'] as num?)?.toInt() ?? 0),
     };
     final checkins = await db.db.rawQuery(
-      'SELECT COUNT(*) AS cnt FROM check_ins WHERE check_in_time >= ? AND check_in_time < ?',
-      [today, tomorrow],
+      'SELECT COUNT(*) AS cnt FROM check_ins WHERE substr(check_in_time, 1, 10) = ?$bWhere',
+      [today, if (hasBranch) branchUuid],
     );
     final activeMembers = await db.db.rawQuery('''
       SELECT COUNT(*) AS cnt
@@ -48,8 +56,8 @@ class GymRepository {
       ) f ON f.membership_uuid = m.sync_uuid
       WHERE m.status = 'active'
         AND COALESCE(m.adjusted_end_date, m.end_date) >= ?
-        AND f.membership_uuid IS NULL
-    ''', [today, today, today]);
+        AND f.membership_uuid IS NULL$bJoinM
+    ''', [today, today, today, if (hasBranch) branchUuid]);
     final expiringCountRow = await db.db.rawQuery('''
       SELECT COUNT(*) AS cnt
       FROM memberships m
@@ -60,50 +68,55 @@ class GymRepository {
       ) f ON f.membership_uuid = m.sync_uuid
       WHERE m.status = 'active'
         AND COALESCE(m.adjusted_end_date, m.end_date) BETWEEN ? AND ?
-        AND f.membership_uuid IS NULL
-    ''', [today, today, today, in7Days]);
+        AND f.membership_uuid IS NULL$bJoinM
+    ''', [today, today, today, in7Days, if (hasBranch) branchUuid]);
     final revenue = await db.db.rawQuery(
-      'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE transaction_date >= ? AND transaction_date < ? AND amount > 0',
-      [today, tomorrow],
+      'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE substr(transaction_date, 1, 10) = ? AND amount > 0$bWhere',
+      [today, if (hasBranch) branchUuid],
     );
     final expenses = await db.db.rawQuery(
-      'SELECT COALESCE(SUM(ABS(amount)), 0) AS total FROM transactions WHERE transaction_date >= ? AND transaction_date < ? AND amount < 0',
-      [today, tomorrow],
+      'SELECT COALESCE(SUM(ABS(amount)), 0) AS total FROM transactions WHERE substr(transaction_date, 1, 10) = ? AND amount < 0$bWhere',
+      [today, if (hasBranch) branchUuid],
     );
     final capRow = await db.db.rawQuery(
-      'SELECT COALESCE(SUM(capacity), 140) AS cap FROM branches WHERE is_active = 1',
+      hasBranch
+          ? 'SELECT COALESCE(SUM(capacity), 140) AS cap FROM branches WHERE is_active = 1 AND sync_uuid = ?'
+          : 'SELECT COALESCE(SUM(capacity), 140) AS cap FROM branches WHERE is_active = 1',
+      [if (hasBranch) branchUuid],
     );
     final recentCheckIns = await db.db.rawQuery('''
-      SELECT ci.check_in_time, ci.check_in_method, c.full_name, c.code, m.adjusted_end_date, m.remaining_amount
+      SELECT ci.check_in_time, ci.check_in_method, c.full_name, c.code, COALESCE(m.adjusted_end_date, m.end_date) AS adjusted_end_date, m.remaining_amount
       FROM check_ins ci
       LEFT JOIN clients c ON c.sync_uuid = ci.client_uuid
       LEFT JOIN memberships m ON m.sync_uuid = ci.membership_uuid
+      WHERE substr(ci.check_in_time, 1, 10) = ?$bJoinCi
       ORDER BY ci.check_in_time DESC
       LIMIT 5
-    ''');
+    ''', [today, if (hasBranch) branchUuid]);
     final expiringSoon = await db.db.rawQuery('''
-      SELECT m.sync_uuid, m.code, m.adjusted_end_date, c.full_name, c.phone, c.code AS client_code, p.name AS plan_name
+      SELECT m.sync_uuid, m.code, COALESCE(m.adjusted_end_date, m.end_date) AS adjusted_end_date, c.full_name, c.phone, c.code AS client_code, p.name AS plan_name
       FROM memberships m
       LEFT JOIN clients c ON c.sync_uuid = m.client_uuid
       LEFT JOIN membership_plans p ON p.sync_uuid = m.membership_plan_uuid
-      WHERE m.status = 'active' AND m.adjusted_end_date >= ? AND m.adjusted_end_date <= ?
-      ORDER BY m.adjusted_end_date ASC
+      WHERE m.status = 'active' AND COALESCE(m.adjusted_end_date, m.end_date) BETWEEN ? AND ?$bJoinM
+      ORDER BY COALESCE(m.adjusted_end_date, m.end_date) ASC
       LIMIT 15
-    ''', [today, in7Days]);
+    ''', [today, in7Days, if (hasBranch) branchUuid]);
     final dueInstallments = await db.db.rawQuery('''
       SELECT m.sync_uuid AS membership_uuid, m.code AS membership_code, m.remaining_amount,
              COALESCE(m.next_installment_date, m.trial_end_date) AS due_date,
              c.full_name, c.code AS client_code, c.phone
       FROM memberships m
       LEFT JOIN clients c ON c.sync_uuid = m.client_uuid
-      WHERE m.status = 'active' AND m.remaining_amount > 0.01
-      ORDER BY due_date ASC
+      WHERE m.status = 'active' AND m.is_installment = 1 AND m.remaining_amount > 0$bJoinM
+      ORDER BY m.remaining_amount DESC
       LIMIT 15
-    ''');
+    ''', [if (hasBranch) branchUuid]);
 
     final todayCount = (checkins.first['cnt'] as num?)?.toInt() ?? 0;
     final floorOccupancy = (occupancyRows.first['cnt'] as num?)?.toInt() ?? 0;
-    final capacity = ((capRow.first['cap'] as num?)?.toInt() ?? 140).clamp(1, 100000);
+    final rawCap = (capRow.first['cap'] as num?)?.toInt() ?? 0;
+    final capacity = (rawCap > 0 ? rawCap : 140).clamp(1, 100000);
     final settingRow = await getSettings();
     final floorStyle = (settingRow?['floor_display_style'] ?? 'dial').toString();
 
@@ -111,9 +124,9 @@ class GymRepository {
     final rev7Rows = await db.db.rawQuery('''
       SELECT substr(transaction_date, 1, 10) AS d, COALESCE(SUM(amount), 0) AS total
       FROM transactions
-      WHERE substr(transaction_date, 1, 10) >= ? AND amount > 0
+      WHERE substr(transaction_date, 1, 10) >= ? AND amount > 0$bWhere
       GROUP BY substr(transaction_date, 1, 10)
-    ''', [start7d]);
+    ''', [start7d, if (hasBranch) branchUuid]);
     final revMap = <String, double>{
       for (final r in rev7Rows) r['d'].toString(): (r['total'] as num?)?.toDouble() ?? 0.0,
     };
