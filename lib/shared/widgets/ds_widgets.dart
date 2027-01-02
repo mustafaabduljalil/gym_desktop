@@ -56,7 +56,6 @@ class DumbbellTableShell extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
-      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: t.sheet,
         borderRadius: BorderRadius.circular(28),
@@ -76,18 +75,20 @@ class DumbbellTableShell extends StatelessWidget {
                       child: Text(emptyText, style: TextStyle(color: t.ink3, fontWeight: FontWeight.w600)),
                     ),
                   )
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      return SingleChildScrollView(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                            child: child,
+                : RepaintBoundary(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return SingleChildScrollView(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                              child: child,
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
           ),
         ],

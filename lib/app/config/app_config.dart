@@ -5,7 +5,7 @@
 ///     --dart-define=DUMBBELL_CLOUD_URL=https://dumbbelltab.com
 class AppConfig {
   static const String appName = 'Dumbbell Desktop';
-  static const String appVersion = '1.0.1';
+  static const String appVersion = '1.0.2';
 
   static const String defaultCloudUrl = String.fromEnvironment(
     'DUMBBELL_CLOUD_URL',

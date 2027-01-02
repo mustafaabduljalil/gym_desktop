@@ -75,7 +75,7 @@ class LocalDatabase {
             // Standard sqlite3 fallback in non-cipher test environments
           }
           await database.rawQuery('PRAGMA journal_mode = WAL;');
-          await database.rawQuery('PRAGMA synchronous = FULL;');
+          await database.rawQuery('PRAGMA synchronous = NORMAL;');
           await database.rawQuery('PRAGMA foreign_keys = ON;');
           await database.rawQuery('PRAGMA busy_timeout = 5000;');
           await database.rawQuery('PRAGMA cache_size = -16000;');

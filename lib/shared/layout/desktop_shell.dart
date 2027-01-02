@@ -32,6 +32,7 @@ class DesktopShell extends ConsumerStatefulWidget {
 
 class _DesktopShellState extends ConsumerState<DesktopShell> {
   String _activeKey = 'dashboard';
+  final Map<String, Widget> _visitedPages = {};
 
   Future<void> _openQuickMemberSearch() async {
     final ctrl = TextEditingController();
@@ -264,6 +265,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       if (found) break;
     }
 
+    final resolvedKey = found ? _activeKey : 'dashboard';
+    _visitedPages.putIfAbsent(resolvedKey, () => RepaintBoundary(child: activePage));
+
     final themeMode = ref.watch(themeModeProvider);
 
     return Scaffold(
@@ -273,7 +277,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           RepaintBoundary(
             child: DumbbellSidebar(
               sections: sections,
-              activeKey: found ? _activeKey : 'dashboard',
+              activeKey: resolvedKey,
               onSelectKey: (k) => setState(() => _activeKey = k),
             ),
           ),
@@ -282,7 +286,6 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           Expanded(
             child: Container(
               margin: const EdgeInsets.fromLTRB(12, 12, 0, 12),
-              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: t.stage,
                 borderRadius: BorderRadius.circular(36),
@@ -436,7 +439,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                       ],
                     ),
                   ),
-                  Expanded(child: RepaintBoundary(child: activePage)),
+                  Expanded(
+                    child: IndexedStack(
+                      index: _visitedPages.keys.toList().indexOf(resolvedKey),
+                      children: _visitedPages.values.toList(),
+                    ),
+                  ),
                 ],
               ),
             ),
